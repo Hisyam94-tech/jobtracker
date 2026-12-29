@@ -91,8 +91,8 @@ test('dashboard counts are company-scoped and request no more than one ID each',
         calls.push(url.searchParams.get('status'));
         return 12;
     }});
-    assert.deepEqual(await repo.overview(company.id), {total: 12, inProgress: 12, completed: 12, parts: 12});
-    assert.deepEqual(calls, [null, 'eq.in-progress', 'eq.completed', null]);
+    assert.deepEqual(await repo.overview(company.id), {total: 12, inProgress: 12, completed: 12, unpaid: 12});
+    assert.deepEqual(calls, [null, 'eq.in-progress', 'eq.completed', 'eq.Pending-Payment']);
 });
 
 test('revenue is bounded by company, dates and row limit; over-limit totals are rejected', async () => {

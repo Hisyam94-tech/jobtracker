@@ -131,17 +131,12 @@ export class Repository {
         if (status) params.status = 'eq.' + status;
         return this.request(TABLES[kind], params, {signal, headers: {Prefer: 'count=exact'}, returnCount: true});
     }
-    // The newest orders that still need work or payment, for the overview.
-    attention(company, signal) {
-        return this.request(TABLES.orders, {select: 'id,order_number,customer_name,device,issue,status', company_id: 'eq.' + company,
-            status: 'in.(in-progress,Pending-Payment)', order: 'created_at.desc,id.desc', limit: 5}, {signal});
-    }
     async overview(company, signal) {
-        const [total, inProgress, completed, parts] = await Promise.all([
+        const [total, inProgress, completed, unpaid] = await Promise.all([
             this.count('orders', company, '', signal), this.count('orders', company, 'in-progress', signal),
-            this.count('orders', company, 'completed', signal), this.count('parts', company, '', signal)
+            this.count('orders', company, 'completed', signal), this.count('orders', company, 'Pending-Payment', signal)
         ]);
-        return {total, inProgress, completed, parts};
+        return {total, inProgress, completed, unpaid};
     }
     async revenue(company, from, to, signal) {
         const datePattern = /^\d{4}-\d{2}-\d{2}$/;

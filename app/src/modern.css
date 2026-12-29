@@ -6,25 +6,11 @@ h1{letter-spacing:-.02em}
 .secondary,input,select,textarea{border-radius:10px;border-color:#dfe3ea}
 .text-button{color:#0b57d0}
 
-.home-metric,.list-panel,.compact-item,.auth-card,.attention{border:1px solid #e7e9ee;border-radius:14px;box-shadow:none;background:#fff}
-.workspace .home-metric.home-metric-revenue{background:#fff;border-color:#e7e9ee;color:#0d1526}
-.workspace .home-metric.home-metric-revenue *{color:#0d1526}
-.workspace .home-metric-value{font-size:30px;letter-spacing:-.02em}
 
 .status,.compact-status{border-radius:99px;font-weight:600;padding:5px 10px}
 .status-in-progress{background:#e8f0fd;color:#0b4bb3}
 .status-completed{background:#e6f5ec;color:#17663f}
 .status-Pending-Payment{background:#fff3dc;color:#8a5300}
-
-.attention{margin-top:14px;padding:4px 16px 6px}
-.attention>header{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:52px}
-.attention h2{margin:0;font-size:16px}
-.attention-row{display:flex;align-items:center;gap:12px;width:100%;padding:12px 0;border:0;border-top:1px solid #eef0f3;background:none;text-align:left;color:inherit;font:inherit;cursor:pointer}
-.attention-initials{width:38px;height:38px;flex:none;display:flex;align-items:center;justify-content:center;border-radius:12px;background:#eef2f8;color:#0b4bb3;font-weight:700}
-.attention-copy{flex:1;min-width:0}
-.attention-copy strong,.attention-copy small{display:block;overflow-wrap:anywhere}
-.attention-copy small{margin-top:3px;font-size:12px;color:#667085}
-.attention-empty{margin:0;padding:14px 0;border-top:1px solid #eef0f3;color:#667085;font-size:13px}
 
 /* One filter switch above one search box */
 .workspace .order-status-filters{display:flex;flex-wrap:nowrap;gap:4px;width:fit-content;max-width:100%;overflow-x:auto;margin:0 0 16px;padding:4px;background:#eceef3;border-radius:12px}
@@ -51,19 +37,12 @@ dialog,.form-dialog{border-radius:18px}
     .sidebar-bottom svg{width:18px;height:18px}
     .workspace .main-panel{margin-left:232px}
     .workspace .company-strip{background:#f7f8fa;border:0}
-    .workspace .home-metrics{grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
-    .workspace .home-metric-revenue{grid-column:auto}
-    .home-metric-sub{display:none}
     .workspace th{background:#fff;color:#667085}
 }
 @media(max-width:767px){
     .workspace header.topbar{background:#f7f8fa;color:#0d1526;box-shadow:none;border-color:#f7f8fa}
     .workspace header.topbar strong,.workspace header.topbar button{color:#0d1526}
     .workspace .company-strip{background:#f7f8fa;border:0}
-    .workspace .home-metrics{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
-    .workspace .home-metric{min-height:0;padding:12px}
-    /* Total and revenue: revenue has its own tab. */
-    .workspace .home-metric:first-child,.workspace .home-metric-revenue,.home-metric-label svg{display:none}
     .workspace .order-status-filters{width:100%}
     .list-toolbar [data-action=refresh]{display:none}
 }
@@ -79,4 +58,27 @@ dialog,.form-dialog{border-radius:18px}
     .workspace .mobile-tab-bar button.new-order-tab .tab-icon-wrap{width:48px;height:48px;border-radius:16px;background:#0b57d0;color:#fff}
     /* The plus stands alone; its name stays for screen readers. */
     .workspace .mobile-tab-bar button.new-order-tab>span:last-child{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+}
+
+/* Home: profile picture, then the money summary. */
+.home-page{display:grid;gap:14px;max-width:1100px}
+.workspace .home-heading.home-profile-card{display:flex;flex-direction:column;align-items:center;gap:4px;margin:0;padding:20px 16px;text-align:center;background:#fff;border:1px solid #e7e9ee;border-radius:24px}
+.home-profile-card h2{margin:0;font-size:22px;overflow-wrap:anywhere}
+.home-profile-card p{margin:0;font-size:13px;color:#667085}
+.home-profile-card .secondary{margin-top:8px;min-height:38px;padding:8px 16px;font-size:12px}
+.home-photo{width:96px;height:96px;margin-bottom:8px;padding:0;overflow:hidden;display:flex;align-items:center;justify-content:center;border:4px solid #e8f0fd;border-radius:50%;background:#eef2f8;color:#0b4bb3;font-size:30px;font-weight:700;cursor:pointer}
+.home-page .home-photo .home-avatar{width:100%;height:100%;object-fit:cover;border-radius:50%}
+.home-summary{padding:20px;border-radius:24px;background:#0b57d0;color:#fff}
+.home-summary button{border:0;color:#fff;font-family:inherit;text-align:left;cursor:pointer}
+.home-revenue{display:block;width:100%;padding:0;background:none}
+.home-revenue small{display:block;font-size:13px;opacity:.85}
+.home-revenue strong{display:block;margin:4px 0 16px;font-size:36px;letter-spacing:-.03em;overflow-wrap:anywhere}
+.home-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.home-stat{min-width:0;padding:10px 12px;border-radius:14px;background:#ffffff1f}
+.home-stat b{display:block;font-size:22px}
+.home-stat small{font-size:11px}
+.home-total{margin-top:12px;padding:6px 0;background:none;font-size:12px;opacity:.85}
+@media(min-width:900px){
+    .home-page{grid-template-columns:280px minmax(0,1fr);align-items:stretch}
+    .home-revenue strong{font-size:48px}
 }
