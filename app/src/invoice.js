@@ -1,5 +1,5 @@
 import {escapeHtml as e, money} from './ui.js';
-import {serviceReportHtml} from './service-report.js?v=7';
+import {serviceReportHtml} from './service-report.js?v=8';
 export const TEMPLATES = Object.freeze({circuitcare_v1: 'Classic blue', modern_v1: 'Modern teal', service_report_v1: 'Service report'});
 export function invoiceHtml(order, company, extras = {}) {
     if (order.company_id !== company.id) throw new Error('The invoice company does not match this order.');
