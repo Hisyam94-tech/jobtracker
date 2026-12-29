@@ -1,7 +1,7 @@
 import {ApiError} from './auth.js?v=3';
 export const PAGE_SIZE = 50;
 const TABLES = {orders: 'jobtracker_repair_orders', parts: 'jobtracker_spare_parts'};
-const ORDER_COLUMNS = 'id,company_id,order_number,customer_name,phone,device,status,estimated_cost,date_received,end_date,created_at,updated_at';
+const ORDER_COLUMNS = 'id,company_id,order_number,customer_name,phone,device,status,components_changed,date_received,end_date,created_at,updated_at';
 const PART_COLUMNS = 'id,company_id,part_number,part_name,quantity,unit_price,min_quantity,category,created_at,updated_at';
 // Continues the newest order's numbering: same prefix, highest number plus one.
 export function nextOrderNumber(numbers) {
