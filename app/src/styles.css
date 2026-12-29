@@ -195,7 +195,7 @@
 .auth-brand{display:flex;align-items:center;gap:10px;margin-bottom:24px;color:#0f172a;text-decoration:none;font-weight:700;font-size:17px}
 .auth-brand img{width:36px;height:36px;border-radius:8px}
 .auth-card h1{font-size:22px}
-.passkey-login{margin-top:10px}
+.passkey-login{display:flex;align-items:center;justify-content:center;width:64px;height:64px;padding:0;margin:14px auto 0;border-radius:14px}.passkey-login svg{width:34px;height:34px}
 .passkey-list{list-style:none;margin:12px 0;padding:0;font-size:13px}
 .passkey-list li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
 .passkey-list small{display:block;color:#6b7280;margin-top:2px}

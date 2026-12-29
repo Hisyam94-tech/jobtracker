@@ -84,6 +84,8 @@ def run():
             cdp.send('WebAuthn.addVirtualAuthenticator', {'options': {'protocol': 'ctap2', 'transport': 'internal', 'hasResidentKey': True, 'hasUserVerification': True, 'isUserVerified': True, 'automaticPresenceSimulation': True}})
             page.goto(f'http://localhost:{server.server_port}/app/')
             button = page.get_by_role('button', name='Sign in with Face ID or passkey')
+            expect(button.locator('svg')).to_be_visible()
+            expect(button).to_have_text('')
             mock.enabled = False
             button.click()
             expect(page.get_by_role('alert')).to_have_text('Passkeys are not turned on yet. Use your password.')
