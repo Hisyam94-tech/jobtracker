@@ -37,6 +37,7 @@ class MockSupabase:
         self.order = {'id': '30000000-0000-4000-8000-000000000001', 'company_id': COMPANY, 'order_number': 'JT0001', 'customer_name': 'Alex Tan', 'phone': '0123456789', 'email': 'alex@example.test', 'device': 'Laptop', 'issue': 'Screen replacement', 'estimated_cost': 120, 'status': 'in-progress', 'date_received': '2026-10-23', 'end_date': None, 'components_changed': [{'name':'Screen repair', 'cost': 100.25}], 'images': [], 'updates': [], 'created_at': STAMP, 'updated_at': STAMP}
         self.part = {'id': '40000000-0000-4000-8000-000000000001', 'company_id': COMPANY, 'part_number': 'PART01', 'part_name': 'Screen', 'description': 'Replacement', 'quantity': 3, 'min_quantity': 5, 'unit_price': 80, 'supplier': '', 'location': 'A1', 'category': 'Screens', 'created_at': STAMP, 'updated_at': STAMP}
         self.created = []
+        self.setup_done = STAMP
     def session(self):
         return {'access_token': 'test-access', 'refresh_token': 'test-refresh', 'expires_in': 3600, 'user': self.user}
     def route(self, route):
@@ -83,7 +84,14 @@ class MockSupabase:
             assert query['user_id'] == 'eq.' + USER
             return reply(self.memberships)
         if path == '/rest/v1/jobtracker_profiles':
-            return reply([{'user_id':USER, 'display_name':body['display_name'] if body else 'Test Owner', 'phone':'', 'updated_at':STAMP}])
+            return reply([{'user_id':USER, 'display_name':body['display_name'] if body else 'Test Owner', 'phone':'', 'setup_completed_at':self.setup_done, 'updated_at':STAMP}])
+        if path == '/rest/v1/rpc/jobtracker_complete_setup':
+            assert set(body) == {'full_name','contact_phone'}
+            self.setup_done = STAMP
+            return reply(None)
+        if path == '/rest/v1/rpc/jobtracker_update_company_contact':
+            self.companies[body['target_company_id']].update({key: body['contact_'+key] for key in ['phone','email','address']})
+            return reply(None)
         if path == '/rest/v1/jobtracker_companies':
             return reply([self.companies[query['id'][3:]]])
         if path == '/rest/v1/rpc/jobtracker_create_company':
@@ -252,6 +260,29 @@ def run():
         assert not page.errors,page.errors
         page.context.close()
         print('PASS: first-company RPC and owner workspace',flush=True)
+
+        page,mock=page_for()
+        mock.setup_done = None
+        page.get_by_label('Username', exact=True).fill('test.owner')
+        page.get_by_label('Password',exact=True).fill('correct-password')
+        page.get_by_role('button',name='Sign in',exact=True).click()
+        expect(page.get_by_role('heading',name='Check your details')).to_be_visible()
+        page.get_by_label('Your phone (optional)').fill('0111111111')
+        page.get_by_label('Business phone (optional)').fill('0322222222')
+        page.get_by_label('Business address (optional)').fill('1 Test Road')
+        page.get_by_role('button',name='Save and continue').click()
+        expect(page.get_by_role('heading',name='Overview')).to_be_visible()
+        page.reload()
+        expect(page.get_by_role('heading',name='Overview')).to_be_visible()
+        assert mock.companies[COMPANY]['address']=='1 Test Road'
+        page.locator('.sidebar nav button[data-view=orders][data-status=""]').click()
+        page.locator('#record-list').get_by_role('button',name='View invoice').first.click()
+        invoice=page.frame_locator('iframe[title="Repair invoice"]')
+        expect(invoice.locator('.header')).to_contain_text('1 Test Road')
+        expect(invoice.locator('.header')).to_contain_text('0322222222')
+        assert not page.errors,page.errors
+        page.context.close()
+        print('PASS: first-login details saved once and shown on the invoice',flush=True)
 
         page,mock=page_for(mobile=True)
         sign_in(page)

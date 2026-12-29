@@ -199,3 +199,5 @@
 .passkey-list{list-style:none;margin:12px 0;padding:0;font-size:13px}
 .passkey-list li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
 .passkey-list small{display:block;color:#6b7280;margin-top:2px}
+.setup-heading{font-size:15px;margin:8px 0 4px}
+.setup-heading+p{margin:0 0 16px}
