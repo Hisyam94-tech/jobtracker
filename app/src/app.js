@@ -8,11 +8,11 @@ import {RepairImages, mountRepairImages} from './repair-images.js?v=2';
 import {openDateRange} from './date-range.js';
 import {Auth} from './auth.js?v=3';
 import {mountPasskeys, passkeyMessage, passkeyDevice, offerPasskey, markPasskeyOffered} from './passkeys.js?v=2';
-import {Repository} from './data.js?v=7';
+import {Repository} from './data.js?v=8';
 import {avatarUrl, mountPicture, pictureField, removeAvatar} from './avatar.js';
 import {escapeHtml as e, money, icon, iconButton, field, modal, submitForm, showError, statusLabel} from './ui.js';
 import {TEMPLATES, openInvoice} from './invoice.js?v=7';
-import {logo, navigation, homeHtml, listHtml, rowsHtml, reportHtml, summarizeRevenue, reportResultHtml, attentionHtml} from './workspace-view.js?v=6';
+import {logo, navigation, homeHtml, listHtml, rowsHtml, reportHtml, summarizeRevenue, reportResultHtml} from './workspace-view.js?v=7';
 
 const root = document.querySelector('#app');
 const state = {context: null, membership: null, view: 'home', rows: [], search: '', status: '', cursors: [null], page: 0, hasNext: false, generation: 0, controller: null};
@@ -136,7 +136,7 @@ function renderWorkspace() {
     disposePasskeys?.(); disposePasskeys = null;
     const memberships = state.context.memberships.filter(m => m.status === 'active' && m.company?.status === 'active');
     const report = state.reportRange || monthRange();
-    const content = state.view === 'settings' ? settingsHtml() : state.view === 'customers' ? `<section class="settings-panel">${customersHtml()}</section>` : state.view === 'home' ? homeHtml(state.context.profile,state.membership.role) : state.view === 'revenue' ? reportHtml(report.from,report.to) : listHtml(state);
+    const content = state.view === 'settings' ? settingsHtml() : state.view === 'customers' ? `<section class="settings-panel">${customersHtml()}</section>` : state.view === 'home' ? homeHtml(state.context.profile,state.membership.role,company().name) : state.view === 'revenue' ? reportHtml(report.from,report.to) : listHtml(state);
     root.innerHTML = `<div class="workspace">${navigation(state.view,state.status)}<section class="main-panel main-content"><header class="topbar"><button class="header-home" data-action="navigate" data-view="home" aria-label="Go to Home">${logo}</button><strong>JOBTRACKER</strong><div class="header-actions"><button class="header-settings" data-action="navigate" data-view="settings" aria-label="Company settings">${icon('settings')}</button></div></header><div class="company-strip"><label class="sr-only" for="company-select">Company</label><select id="company-select">${memberships.map(m=>`<option value="${e(m.company_id)}" ${m.company_id===company().id?'selected':''}>${e(m.company.name)}</option>`).join('')}</select>${iconButton('logout','logout','Sign out')}</div><div class="page-content">${errorBox}<div id="workspace-content" class="view-${state.view}">${content}</div></div></section></div>`;
     if (state.view === 'customers') disposeCustomers = mountCustomers(root.querySelector('.customer-settings'), repository, company().id, {contacts: isServiceReport()});
     if (state.view === 'settings') {
@@ -152,12 +152,12 @@ function renderWorkspace() {
     root.querySelector('#company-select').onchange = event => selectCompany(event.target.value);
 }
 async function showHomePicture() {
-    // Loading the overview bumps state.generation, so track the heading itself.
-    const heading = root.querySelector('.home-heading');
+    // Loading the overview bumps state.generation, so track the frame itself.
+    const frame = root.querySelector('.home-photo');
     const url = await avatarUrl(auth, state.context.profile?.avatar_path).catch(() => '');
-    if (!url || !heading?.isConnected) return;
+    if (!url || !frame?.isConnected) return;
     const image = new Image(); image.src = url; image.alt = ''; image.className = 'home-avatar';
-    heading.prepend(image);
+    frame.replaceChildren(image);
 }
 async function startNewOrder() {
     if (state.view !== 'orders') {
@@ -237,13 +237,6 @@ async function loadOverview() {
             if (generation !== state.generation) return;
             for (const [key,value] of Object.entries(values)) root.querySelector(`[data-metric="${key}"]`).textContent = value.toLocaleString();
         }).catch(error => { if (generation === state.generation) showError(root,error.message); }),
-        repository.attention(id,signal).then(rows => {
-            if (generation === state.generation) root.querySelector('[data-attention]').innerHTML = attentionHtml(rows);
-        }).catch(error => {
-            if (generation !== state.generation) return;
-            root.querySelector('[data-attention]').innerHTML = '<p class="attention-empty">Unavailable</p>';
-            showError(root,error.message);
-        }),
         repository.revenue(id,range.from,range.to,signal).then(rows => {
             if (generation !== state.generation) return;
             root.querySelector('[data-metric="revenue"]').textContent = money(summarizeRevenue(rows).total/100);
@@ -643,17 +636,12 @@ root.addEventListener('click', async event => {
                 cancelWork(); state.view = button.dataset.view; state.search = ''; state.status = button.dataset.status || '';  state.page = 0; state.cursors = [null]; state.rows = [];
                 renderWorkspace(); loadView(); break;
             }
-            case 'open-order': {
-                cancelWork(); state.view = 'orders'; state.search = ''; state.status = ''; state.page = 0; state.cursors = [null]; state.rows = [];
-                renderWorkspace(); await loadList(); await openRecord('detail', button.dataset.id); break;
-            }
             case 'filter-status': {
                 cancelWork(); state.status = button.dataset.status; state.page = 0; state.cursors = [null];
                 renderWorkspace(); loadList(); break;
             }
             case 'new-order': await startNewOrder(); break;
             case 'add-menu': addMenu(); break;
-            case 'refresh-overview': await loadOverview(); break;
             case 'report-range': reportRangeDialog(); break;
             case 'edit-profile': editProfile(); break;
             case 'refresh': await loadList(); break;
