@@ -1,5 +1,5 @@
 import {signaturePad} from './signatures.js?v=4';
-import {discountOf} from './charges.js';
+import {orderTotal, discountOf} from './charges.js';
 import {readLogo, readStamp, reportPhoto} from './report-images.js?v=2';
 import {mountUserAdmin} from './user-admin.js?v=5';
 import {customersHtml, mountCustomers, customerDialog} from './customers.js?v=3';
@@ -203,9 +203,14 @@ async function openRecord(action, recordId) {
 function orderMenu(recordId) {
     const row = state.rows.find(item => item.id === recordId);
     if (!row) return;
-    const choice = (action, name, label) => `<button class="${action === 'delete' ? 'danger' : 'secondary'}" type="button" data-choice="${action}">${icon(name)}${label}</button>`;
-    const dialog = modal(`Order ${row.order_number}`, `<div class="add-menu">${choice('detail', 'eye', 'View order')}${choice('invoice', 'orders', 'View invoice')}${choice('notes', 'note', 'Order notes')}${choice('edit', 'edit', 'Edit order')}${canAdmin() ? choice('delete', 'trash', 'Delete order') : ''}</div>`);
+    // The accessible name stays the action alone; the hint underneath describes it.
+    const choice = (action, name, label, hint = '') => `<button class="sheet-item${action === 'delete' ? ' sheet-delete' : ''}" type="button" data-choice="${action}" aria-label="${label}"><span class="sheet-icon">${icon(name)}</span><span class="sheet-text"><b>${label}</b>${hint ? `<small>${hint}</small>` : ''}</span>${hint ? '<span class="sheet-chevron" aria-hidden="true">&rsaquo;</span>' : ''}</button>`;
+    const received = row.date_received ? new Date(row.date_received + 'T12:00:00').toLocaleDateString('en-MY', {day:'numeric', month:'short'}) : '';
+    const dialog = modal(`Order ${row.order_number}`, `<div class="sheet-summary"><div><strong>${e(row.customer_name)}</strong><small>${e([row.device, row.issue].filter(Boolean).join(' \u00b7 '))}</small><small>${e([row.order_number, received].filter(Boolean).join(' \u00b7 '))}</small></div><div class="sheet-total"><strong>${e(money(orderTotal(row)))}</strong><span class="status status-${e(row.status)}">${e(statusLabel(row.status))}</span></div></div><div class="sheet-group">${choice('detail', 'eye', 'View order', 'Details, photos and charges')}${choice('invoice', 'orders', 'View invoice', 'Preview and print')}${choice('notes', 'note', 'Order notes', 'Updates on this job')}${choice('edit', 'edit', 'Edit order', 'Change details, status or charges')}</div>${canAdmin() ? `<div class="sheet-group">${choice('delete', 'trash', 'Delete order')}</div>` : ''}`);
+    dialog.classList.add('order-sheet');
     dialog.addEventListener('click', event => {
+        // A click on the dialog element itself is a tap on the backdrop.
+        if (event.target === dialog) { dialog.close(); return; }
         const action = event.target.closest('[data-choice]')?.dataset.choice;
         if (!action) return;
         dialog.close();
