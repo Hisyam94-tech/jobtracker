@@ -47,6 +47,13 @@ class CustomerMock(MockSupabase):
             row.update(body);reply([row]);return
         super().route(route)
 
+def open_customers(page):
+    # Phones reach the customer list through the Add menu; close the form it opens.
+    page.locator('.mobile-tab-bar [data-action=add-menu]').click()
+    page.get_by_role('button',name='Add customer',exact=True).click()
+    page.locator('.customer-dialog').get_by_role('button',name='Close').click()
+    expect(page.locator('.customer-dialog')).to_have_count(0)
+
 def run():
     server=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(QuietHandler,directory=str(APP_ROOT)))
     threading.Thread(target=server.serve_forever,daemon=True).start()
@@ -59,7 +66,7 @@ def run():
             page.get_by_label('Username',exact=True).fill('test.owner');page.get_by_label('Password',exact=True).fill('correct-password')
             page.get_by_role('button',name='Sign in',exact=True).click()
             page.get_by_role('button',name='CircuitCare Test owner').click()
-            page.get_by_role('button',name='Customers',exact=True).click()
+            open_customers(page)
             section=page.locator('.customer-settings')
             expect(section).to_contain_text('No customers yet')
             expect(section.get_by_role('button',name='Add customer',exact=True)).to_have_count(0)
@@ -91,7 +98,7 @@ def run():
             expect(section).to_contain_text('Updated address')
             page.reload()
             page.get_by_role('button',name='CircuitCare Test owner').click()
-            page.get_by_role('button',name='Customers',exact=True).click()
+            open_customers(page)
             expect(section).to_contain_text('Updated address')
             section.get_by_label('Search by',exact=True).select_option('email')
             section.get_by_label('Search customers',exact=True).fill('absent')
@@ -114,15 +121,15 @@ def run():
             expect(page.get_by_label('Address (optional)',exact=True)).to_have_value('')
             expect(page.locator('[name=customer_id]')).to_have_value('')
             page.get_by_role('button',name='Cancel',exact=True).click()
-            page.get_by_role('button',name='Customers',exact=True).click()
+            open_customers(page)
             page.locator('#company-select').select_option(OTHER)
-            page.get_by_role('button',name='Customers',exact=True).click()
+            open_customers(page)
             expect(section).to_contain_text('No customers yet')
             expect(section).not_to_contain_text('Nadia')
             page.locator('#company-select').select_option(COMPANY)
             for index in range(2,29):
                 mock.customers.append({**mock.customers[0],'id':f'50000000-0000-4000-8000-{index:012d}','customer_name':f'Customer {index}'})
-            page.get_by_role('button',name='Customers',exact=True).click()
+            open_customers(page)
             expect(section.locator('.customer-card')).to_have_count(25)
             section.get_by_role('button',name='Next',exact=True).click()
             expect(section.locator('.customer-card')).to_have_count(3)
