@@ -84,7 +84,7 @@ async function savePicture() {
 }
 function mountSetupPicture() { uploadPicture = mountPicture(root, auth, state.context.profile?.avatar_path); }
 function setup() {
-    authLayout(`<h1>Set up your company</h1><p class="muted intro">You will be the owner of this company.</p><form data-form="setup">${errorBox}<fieldset>${profileFields()}${field('Company name', 'company', '', {required: true, max: 150, autocomplete: 'organization'})}<label class="field"><span>Invoice style</span><select name="template" required><option value="">Choose an invoice style</option>${templateOptions('')}</select></label>${contactFields()}<button class="primary full" type="submit">Create company ${icon('arrow')}</button></fieldset></form><p class="access-note">Joining an existing team? Ask its administrator to assign your account before continuing.</p><button class="text-button" data-action="logout">Sign out</button>`);
+    authLayout(`<h1>Set up your company</h1><p class="muted intro">You will be the owner of this company.</p><form data-form="setup">${errorBox}<fieldset>${profileFields()}${field('Company name', 'company', '', {required: true, max: 150, autocomplete: 'organization'})}<label class="field"><span>Invoice style</span><select name="template" required>${templateOptions('service_report_v1')}</select></label>${contactFields()}<button class="primary full" type="submit">Create company ${icon('arrow')}</button></fieldset></form><p class="access-note">Joining an existing team? Ask its administrator to assign your account before continuing.</p><button class="text-button" data-action="logout">Sign out</button>`);
     mountSetupPicture();
 }
 function blocked() {

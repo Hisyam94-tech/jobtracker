@@ -290,6 +290,7 @@ def run():
         page,mock=page_for('new')
         sign_in(page)
         expect(page.get_by_role('heading',name='Set up your company')).to_be_visible()
+        expect(page.get_by_label('Invoice style')).to_have_value('service_report_v1')
         page.get_by_label('Your name').fill('Business Owner')
         page.get_by_label('Company name',exact=True).fill('New Repair Company')
         page.get_by_label('Invoice style').select_option('modern_v1')
