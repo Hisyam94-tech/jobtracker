@@ -31,7 +31,7 @@ function resetData() {
     Object.assign(state, {context: null, membership: null, rows: [], search: '', status: '', cursors: [null], page: 0, hasNext: false, view: 'home', reportRange: null});
 }
 function authLayout(content) {
-    root.innerHTML = `<div class="auth-layout"><header class="auth-header"><a class="brand" href="./">${brand}</a></header><section class="auth-content"><div class="auth-card">${content}</div></section></div>`;
+    root.innerHTML = `<div class="auth-layout"><section class="auth-content"><div class="auth-card"><a class="auth-brand" href="./">${logo}<span>JobTracker</span></a>${content}</div></section></div>`;
 }
 function login(message = '') {
     authLayout(`<h1>Sign in</h1><form data-form="login">${errorBox}<fieldset><label class="field"><span>Username</span><input name="username" type="text" required maxlength="32" autocomplete="username" autocapitalize="none" spellcheck="false"></label><label class="field"><span>Password</span><span class="password-input"><input name="password" type="password" required autocomplete="current-password"><button type="button" data-action="password-visibility" aria-label="Show password" title="Show password">${icon('eye')}</button></span></label><div class="form-link-row"><button class="text-button" type="button" data-action="forgot">Forgot password?</button></div><button class="primary full" type="submit">Sign in ${icon('arrow')}</button></fieldset></form><p class="access-note">Need an account? Ask your administrator.</p>`);

@@ -187,3 +187,11 @@
 .home-page .home-metric-value{font-size:28px;line-height:1.2;padding:0;margin:0}
 .home-page .home-metric-sub{font-size:12px;margin:0}
 .auth-card h1{margin-bottom:20px}
+
+/* Login and account screens: one plain card. */
+.auth-layout{background:#f3f4f6}
+.auth-content{min-height:100dvh;justify-content:center;padding:24px 16px}
+.auth-card{box-shadow:none;border-radius:12px;max-width:380px}
+.auth-brand{display:flex;align-items:center;gap:10px;margin-bottom:24px;color:#0f172a;text-decoration:none;font-weight:700;font-size:17px}
+.auth-brand img{width:36px;height:36px;border-radius:8px}
+.auth-card h1{font-size:22px}
