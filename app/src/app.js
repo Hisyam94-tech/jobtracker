@@ -5,7 +5,7 @@ import {RepairImages, mountRepairImages} from './repair-images.js';
 import {openDateRange} from './date-range.js';
 import {Auth} from './auth.js?v=3';
 import {mountPasskeys, passkeyMessage, passkeyDevice, offerPasskey, markPasskeyOffered} from './passkeys.js?v=2';
-import {Repository} from './data.js?v=3';
+import {Repository} from './data.js?v=4';
 import {avatarUrl, mountPicture, pictureField, removeAvatar} from './avatar.js';
 import {escapeHtml as e, money, icon, iconButton, field, modal, submitForm, showError, statusLabel} from './ui.js';
 import {TEMPLATES, openInvoice} from './invoice.js?v=2';
@@ -323,7 +323,14 @@ function editor(record = null) {
     const content = isOrder ? `<div class="form-grid">${field('Order number', 'order_number', item.order_number, {required: true, max: 20})}${field('Customer name', 'customer_name', item.customer_name, {required: true, max: 100})}${field('Phone', 'phone', item.phone, {required: true, type: 'tel', max: 40})}${field('Email (optional)', 'email', item.email, {type: 'email', max: 254})}${field('Device', 'device', item.device, {required: true, max: 100})}<label class="field"><span>Status</span><select name="status">${statusOptions(item.status || 'in-progress')}</select></label>${field('Date received', 'date_received', item.date_received || localDate(), {type: 'date', required: true})}${field('Date completed (optional)', 'end_date', item.end_date, {type: 'date'})}${field('Estimate (RM)', 'estimated_cost', item.estimated_cost ?? 0, {type: 'number', min: 0, max: 99999999.99, step: '0.01', required: true})}<input type="hidden" name="customer_id" value="${e(item.customer_id)}"><label class="field wide"><span>Address (optional)</span><textarea name="customer_address" rows="2" maxlength="1000">${e(item.customer_address)}</textarea></label><label class="field wide"><span>Issue description</span><textarea name="issue" required rows="3">${e(item.issue)}</textarea></label></div><section class="repair-images" data-repair-images></section><div class="section-heading"><h3>Components &amp; charges</h3><button type="button" class="text-button" data-action="add-component">+ Add charge</button></div><p class="muted small">Invoice totals use these charges. The estimate is stored separately.</p><div data-components>${(item.components_changed || []).map(componentRow).join('')}</div>` : `<div class="form-grid">${field('Part number', 'part_number', item.part_number, {required: true, max: 50})}${field('Part name', 'part_name', item.part_name, {required: true, max: 100})}${field('Quantity', 'quantity', item.quantity ?? 0, {type: 'number', required: true, min: 0, max: 2147483647, step: '1'})}${field('Unit price (RM)', 'unit_price', item.unit_price ?? 0, {type: 'number', required: true, min: 0, max: 99999999.99, step: '0.01'})}${field('Minimum quantity', 'min_quantity', item.min_quantity ?? 5, {type: 'number', required: true, min: 0, max: 2147483647, step: '1'})}${field('Category', 'category', item.category ?? 'Other', {required: true, max: 50})}${field('Supplier (optional)', 'supplier', item.supplier, {max: 100})}${field('Location (optional)', 'location', item.location, {max: 50})}<label class="field wide"><span>Description</span><textarea name="description" rows="3">${e(item.description)}</textarea></label></div>`;
     const dialog = modal(`${record ? 'Edit' : 'New'} ${isOrder ? 'repair order' : 'spare part'}`, `<form>${errorBox}<fieldset>${content}<div class="dialog-footer"><button class="secondary" type="button" data-action="cancel">Cancel</button><button class="primary" type="submit">${record ? 'Save changes' : isOrder ? 'Create order' : 'Add part'}</button></div></fieldset></form>`);
     const form = dialog.querySelector('form');
-    let images;
+    let images, suggested = '';
+    // Fill in the next order number unless the user has already typed one.
+    const suggestNumber = async () => {
+        const next = await repository.suggestOrderNumber(companyId);
+        const input = form.elements.order_number;
+        if (next && dialog.open && (!input.value || input.value === suggested)) input.value = suggested = next;
+    };
+    if (isOrder && !record) suggestNumber().catch(() => {});
     if (isOrder) {
         dialog.classList.add('repair-dialog');
         attachRepairSuggestions(dialog, repository, companyId);
@@ -360,7 +367,14 @@ function editor(record = null) {
             }
             if (isOrder) payload.images = await images.save();
             if (!dialog.open || generation !== state.generation) throw new Error('The workspace changed. Reopen this form.');
-            await repository.save(kind, companyId, payload, record);
+            try { await repository.save(kind, companyId, payload, record); }
+            catch (error) {
+                const taken = payload.order_number;
+                if (record || !isOrder || error.code !== '23505' || taken !== suggested) throw error;
+                await suggestNumber();
+                if (suggested === taken) throw error;
+                throw new Error(`Order number ${taken} was just used. It is now ${suggested}. Press Create order again.`);
+            }
             if (generation !== state.generation) return;
             dialog.close();
             state.page = 0; state.cursors = [null];

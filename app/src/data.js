@@ -3,6 +3,16 @@ export const PAGE_SIZE = 50;
 const TABLES = {orders: 'jobtracker_repair_orders', parts: 'jobtracker_spare_parts'};
 const ORDER_COLUMNS = 'id,company_id,order_number,customer_name,phone,device,status,estimated_cost,date_received,end_date,created_at,updated_at';
 const PART_COLUMNS = 'id,company_id,part_number,part_name,quantity,unit_price,min_quantity,category,created_at,updated_at';
+// Continues the newest order's numbering: same prefix, highest number plus one.
+export function nextOrderNumber(numbers) {
+    const parts = numbers.map(value => /^(.*?)(\d+)$/.exec(String(value))).filter(Boolean);
+    if (!parts.length) return 'JT0001';
+    const prefix = parts[0][1];
+    let highest = parts[0][2];
+    for (const [, start, digits] of parts) if (start === prefix && BigInt(digits) > BigInt(highest)) highest = digits;
+    const next = prefix + String(BigInt(highest) + 1n).padStart(highest.length, '0');
+    return next.length <= 20 ? next : '';
+}
 export class Repository {
     constructor(auth) { this.auth = auth; }
     async request(resource, params = {}, options = {}) {
@@ -138,6 +148,10 @@ export class Repository {
             {method: 'PATCH', headers: {Prefer: 'return=representation'}, body: {display_name: displayName, ...(phone !== undefined ? {phone} : {})}});
         if (!rows?.length) throw new Error('Your profile changed. Reload it before saving.');
         return rows[0];
+    }
+    async suggestOrderNumber(company, signal) {
+        const rows = await this.request(TABLES.orders, {select: 'order_number', company_id: 'eq.' + company, order: 'created_at.desc,id.desc', limit: 100}, {signal});
+        return nextOrderNumber(rows.map(row => row.order_number));
     }
     async save(kind, company, payload, record = null) {
         const params = {select: '*'};
