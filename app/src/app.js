@@ -11,7 +11,7 @@ import {mountPasskeys, passkeyMessage, passkeyDevice, offerPasskey, markPasskeyO
 import {Repository} from './data.js?v=9';
 import {avatarUrl, mountPicture, pictureField, removeAvatar} from './avatar.js';
 import {escapeHtml as e, money, icon, iconButton, field, modal, submitForm, showError, statusLabel} from './ui.js';
-import {TEMPLATES, openInvoice} from './invoice.js?v=8';
+import {TEMPLATES, openInvoice} from './invoice.js?v=9';
 import {logo, navigation, homeHtml, listHtml, rowsHtml, reportHtml, summarizeRevenue, reportResultHtml} from './workspace-view.js?v=8';
 
 const root = document.querySelector('#app');
@@ -184,13 +184,14 @@ async function showInvoice(record, current) {
 async function openInvoiceFor(record, current) {
     if (current.invoice_template !== 'service_report_v1') return openInvoice(record, current);
     const generation = state.generation;
-    const customer = record.customer_id ? await repository.customerContact(current.id, record.customer_id) : null;
+    // The shop's owner is who to contact about the report.
+    const contact = {name: state.context.profile?.display_name, phone: state.context.profile?.phone};
     const service = new RepairImages(auth, record.company_id);
     const photos = await Promise.all((record.images || []).map(async reference => {
         try { return {caption: reference.caption || '', src: await reportPhoto(await service.preview(reference))}; }
         catch { return {caption: reference.caption || 'Photo unavailable', src: ''}; }
     }));
-    if (generation === state.generation) openInvoice(record, current, {customer, photos});
+    if (generation === state.generation) openInvoice(record, current, {contact, photos});
 }
 async function openRecord(action, recordId) {
     const generation = state.generation, id = company().id, kind = state.view;

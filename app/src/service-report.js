@@ -13,7 +13,7 @@ function clock(value) {
 // Every row is listed, so an empty one shows what is still to be filled in.
 const pair = (label, value) => `<div class="pair"><b>${label}:</b><span>${value ? lines(value) : ''}</span></div>`;
 
-export function serviceReportHtml(order, company, {customer = null, photos = []} = {}) {
+export function serviceReportHtml(order, company, {contact = null, photos = []} = {}) {
     const details = company.report_details || {}, service = order.service || {};
     const logo = /^data:image\/(png|jpeg);base64,[A-Za-z0-9+\/=]+$/.test(details.logo || '') ? details.logo : '';
     const items = order.components_changed.map(item => {
@@ -46,7 +46,7 @@ table{width:100%;border-collapse:collapse}th,td{border:1px solid #777;padding:5p
 </style></head><body><main class="page">
 <header class="head">${logo ? `<img src="${logo}" alt="">` : ''}<div class="company"><div class="number">No. SR: <b>${e(order.order_number)}</b></div>${details.registration_number ? `<div class="registration">${e(details.registration_number)}</div>` : ''}<h1>${e(company.name)}</h1>${details.subtitle ? `<div class="subtitle">${e(details.subtitle)}</div>` : ''}${company.address ? `<p><b>Add:</b> ${lines(company.address)}</p>` : ''}<p>${company.phone ? `<b>Tel:</b> ${e(company.phone)} ` : ''}${company.email ? `<b>Email:</b> ${e(company.email)}` : ''}</p></div></header>
 <h2>Technical service report</h2>
-<div class="details"><div>${pair('Customer Details', order.customer_name)}${pair('Address', order.customer_address)}${pair('Tel', order.phone)}</div><div>${pair('Date', day(order.date_received))}${pair('Job Duration', duration)}${pair('Contact Person', customer?.contact_person)}${pair('Contact Phone', customer?.contact_phone)}</div></div>
+<div class="details"><div>${pair('Customer Details', order.customer_name)}${pair('Address', order.customer_address)}${pair('Tel', order.phone)}</div><div>${pair('Date', day(order.date_received))}${pair('Job Duration', duration)}${pair('Contact Person', contact?.name)}${pair('Contact Phone', contact?.phone)}</div></div>
 <table class="machine" style="margin-top:10px"><thead><tr><th>Machine model</th><th>Serial no.</th><th>Warranty status</th><th>Purpose / request</th></tr></thead><tbody><tr><td>${e(order.device)}</td><td>${e(service.serial_number)}</td><td>${service.warranty === 'yes' ? 'YES' : 'NO'}</td><td>${lines(order.issue)}</td></tr></tbody></table>
 <div class="box"><b>Diagnostic / recommendation:</b>${lines(service.diagnostic)}</div>
 <h2>Movement of parts</h2>

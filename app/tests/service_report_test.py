@@ -95,7 +95,7 @@ def run():
             page.locator('.row-menu:visible').first.click()
             page.locator('dialog').get_by_role('button', name='View invoice', exact=True).click()
             report = page.frame_locator('iframe[title="Repair invoice"]')
-            for text in ['Technical service report', 'No. SR: JT0001', 'Cash terms only.', 'Test Bank', 'Ms Contact', '02:00PM - 06:00PM',
+            for text in ['Technical service report', 'No. SR: JT0001', 'Cash terms only.', 'Test Bank', 'Contact Person:', 'Test Owner', '02:00PM - 06:00PM',
                          'SN-1', 'YES', 'Discount', 'Tech One', 'Print before']:
                 expect(report.locator('body')).to_contain_text(text, ignore_case=True)
             expect(report.locator('.grand-total')).to_contain_text('RM 10.00')
