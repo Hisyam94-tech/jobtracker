@@ -28,6 +28,8 @@ export function serviceReportHtml(order, company, {customer = null, photos = [],
     const shots = photos.filter(photo => !photo.src || /^data:image\/jpeg;base64,/.test(photo.src));
     const picture = (key, kind) => /^data:image\/jpeg;base64,/.test(signatures[key] || '') ? `<img class="${kind}" src="${signatures[key]}" alt="">` : '';
     const signedOn = key => service.signatures?.[key]?.signed_at ? `<br>Signed ${e(new Date(service.signatures[key].signed_at).toLocaleDateString('en-GB', {day: '2-digit', month: 'short', year: 'numeric'}))}` : '';
+    // The company's saved signature and stamp; a job's own technician signature wins.
+    const stored = (key, kind) => /^data:image\/(png|jpeg);base64,[A-Za-z0-9+\/=]+$/.test(details[key] || '') ? `<img class="${kind}" src="${details[key]}" alt="">` : '';
     return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Service report ${e(order.order_number)}</title><style>
 *{box-sizing:border-box}body{margin:0;background:#d6d8db;padding:24px;font:12px/1.55 Arial,sans-serif;color:#111}.page{max-width:760px;margin:auto;background:#fff;padding:28px 32px;overflow-wrap:anywhere}
 .head{display:flex;justify-content:space-between;align-items:flex-end;gap:20px;margin-bottom:12px}.head img{max-width:260px;max-height:110px}.company{margin-left:auto;text-align:right}.number{font-size:13px}.number b{color:#c62828;font-size:17px}.registration{font-size:10px}h1{font-size:20px;margin:0;text-transform:uppercase}.subtitle{font-style:italic;color:#555;border-top:1px solid #ddd;margin:2px 0 6px}.company p{margin:2px 0}
@@ -51,7 +53,7 @@ table{width:100%;border-collapse:collapse}th,td{border:1px solid #777;padding:5p
 <table><thead><tr><th>Item</th><th>Description</th><th>Qty</th><th>Unit price (RM)</th><th>Amount (RM)</th></tr></thead><tbody>${rows || '<tr><td colspan="5">No charges recorded</td></tr>'}</tbody></table>
 <div class="grand-total"><span>TOTAL</span><span>RM ${amount(orderTotal(order))}</span></div>
 <p class="certify">Certified that the service has been satisfactory, complete and goods returned in good condition.</p>
-<div class="signatures info-box"><div><div class="ink">${picture('customer', 'sign')}${picture('stamp', 'stamp')}</div>Customer's stamp &amp; signature${signedOn('customer')}</div><div><div class="ink">${picture('technician', 'sign')}</div>Technician's signature<br><b>${e(service.technician_name)}</b>${service.technician_phone ? ` (${e(service.technician_phone)})` : ''}${signedOn('technician')}</div></div>
+<div class="signatures info-box"><div><div class="ink">${picture('customer', 'sign')}${picture('stamp', 'stamp')}</div>Customer's stamp &amp; signature${signedOn('customer')}</div><div><div class="ink">${picture('technician', 'sign') || stored('signature', 'sign')}${stored('stamp', 'stamp')}</div>Technician's signature<br><b>${e(service.technician_name)}</b>${service.technician_phone ? ` (${e(service.technician_phone)})` : ''}${signedOn('technician')}</div></div>
 ${details.remarks || bank.length ? `<div class="remarks info-box"><b>REMARKS</b>${details.remarks ? `<p>${lines(details.remarks)}</p>` : ''}${bank.length ? `<p>${bank.map(e).join('<br>')}</p>` : ''}</div>` : ''}
 ${shots.length ? `<h2>Photo evidence</h2><div class="photos">${shots.map(photo => `<figure class="info-box">${photo.src ? `<img src="${photo.src}" alt="">` : ''}<figcaption>${e(photo.caption)}</figcaption></figure>`).join('')}</div>` : ''}
 </main></body></html>`;
