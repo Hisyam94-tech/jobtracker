@@ -138,6 +138,13 @@ def run():
             page.locator('.invoice-preview [data-action=close]').click()
             page.set_viewport_size({'width': 390, 'height': 844})
 
+            # Tapping the order card offers signing too.
+            page.locator('.compact-order').first.click()
+            page.locator('dialog').get_by_role('button', name='Signatures', exact=True).click()
+            expect(page.locator('.signature-dialog')).to_be_visible()
+            expect(page.locator('.signed img')).to_have_count(3)
+            page.locator('.signature-dialog [data-cancel]').click()
+
             page.locator('.mobile-tab-bar [data-action=add-menu]').click()
             page.get_by_role('button', name='New order', exact=True).click()
             dialog = page.locator('.repair-dialog')
