@@ -11,7 +11,7 @@ import {mountPasskeys, passkeyMessage, passkeyDevice, offerPasskey, markPasskeyO
 import {Repository} from './data.js?v=9';
 import {avatarUrl, mountPicture, pictureField, removeAvatar} from './avatar.js';
 import {escapeHtml as e, money, icon, iconButton, field, modal, submitForm, showError, statusLabel} from './ui.js';
-import {TEMPLATES, openInvoice} from './invoice.js?v=7';
+import {TEMPLATES, openInvoice} from './invoice.js?v=8';
 import {logo, navigation, homeHtml, listHtml, rowsHtml, reportHtml, summarizeRevenue, reportResultHtml} from './workspace-view.js?v=8';
 
 const root = document.querySelector('#app');
