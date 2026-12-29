@@ -1,4 +1,4 @@
-import {mountUserAdmin} from './user-admin.js?v=3';
+import {mountUserAdmin} from './user-admin.js?v=4';
 import {customersHtml, mountCustomers} from './customers.js';
 import {attachRepairSuggestions} from './repair-controls.js';
 import {RepairImages, mountRepairImages} from './repair-images.js';

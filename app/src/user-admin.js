@@ -19,7 +19,7 @@ export function mountUserAdmin(container, repository, onAllowed = () => {}) {
             const allowed=await repository.isUserAdmin(lifecycle.signal);
             if (disposed || allowed !== true) return;
             onAllowed();
-            container.innerHTML=`<section class="user-admin" aria-labelledby="user-admin-heading"><div class="user-admin-heading"><span class="settings-icon">${icon('shield')}</span><div><h3 id="user-admin-heading">Add users</h3><p>Available only to the admin account. Add a user to any active company.</p></div></div><form><p class="error" data-error role="alert" hidden></p><p class="notice" data-notice role="status" hidden></p><fieldset><div class="form-grid">${field('Full name','display_name','',{required:true,max:100,autocomplete:'off'})}<label class="field"><span>Username</span><input name="username" aria-label="Username" aria-describedby="user-admin-username-help" required minlength="3" maxlength="32" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="e.g. nadia.hamid"><small id="user-admin-username-help">Unique across all companies. 3–32 letters, numbers, dots, hyphens or underscores.</small></label>${field('Email address','email','',{type:'email',required:true,max:254,autocomplete:'off'})}<label class="field"><span>Company role</span><select name="role" aria-label="Company role"><option value="staff">Staff</option><option value="admin">Company admin</option></select></label><div class="field wide"><label for="invite-company">Company</label><select id="invite-company" name="company_id" required disabled><option value="">Loading companies...</option></select><p class="user-admin-company-error" role="alert" hidden></p><div class="user-admin-paging"><button type="button" class="text-button" data-company-page="previous" disabled>Previous companies</button><span data-company-count></span><button type="button" class="text-button" data-company-page="next" disabled>Next companies</button></div></div></div><p class="user-admin-note">An invitation email lets the user set their password. With their own company they become its owner and set it up at first login. Company admins cannot add users.</p><button class="primary" type="submit" disabled>${icon('plus')}Create user &amp; send invitation</button></fieldset></form></section>`;
+            container.innerHTML=`<section class="user-admin" aria-labelledby="user-admin-heading"><div class="user-admin-heading"><span class="settings-icon">${icon('shield')}</span><div><h3 id="user-admin-heading">Add users</h3><p>Available only to the admin account. Add a user to any active company.</p></div></div><form><p class="error" data-error role="alert" hidden></p><p class="notice" data-notice role="status" hidden></p><fieldset><div class="form-grid">${field('Full name','display_name','',{required:true,max:100,autocomplete:'off'})}<label class="field"><span>Username</span><input name="username" aria-label="Username" aria-describedby="user-admin-username-help" required minlength="3" maxlength="32" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="e.g. nadia.hamid"><small id="user-admin-username-help">Unique across all companies. 3–32 letters, numbers, dots, hyphens or underscores.</small></label>${field('Email address','email','',{type:'email',required:true,max:254,autocomplete:'off'})}<label class="field"><span>Company role</span><select name="role" aria-label="Company role"><option value="staff">Staff</option><option value="admin">Company admin</option><option value="owner" hidden>Owner</option></select></label><div class="field wide"><label for="invite-company">Company</label><select id="invite-company" name="company_id" required disabled><option value="">Loading companies...</option></select><p class="user-admin-company-error" role="alert" hidden></p><div class="user-admin-paging"><button type="button" class="text-button" data-company-page="previous" disabled>Previous companies</button><span data-company-count></span><button type="button" class="text-button" data-company-page="next" disabled>Next companies</button></div></div></div><p class="user-admin-note">An invitation email lets the user set their password. With their own company they become its owner and set it up at first login. Company admins cannot add users.</p><button class="primary" type="submit" disabled>${icon('plus')}Create user &amp; send invitation</button></fieldset></form></section>`;
             const form=container.querySelector('form');
             container.querySelector('[data-company-page=previous]').onclick=()=>{ if (page) {page--;loadCompanies();} };
             container.querySelector('[data-company-page=next]').onclick=()=>{
@@ -38,16 +38,24 @@ export function mountUserAdmin(container, repository, onAllowed = () => {}) {
                     if (disposed) return;
                     const notice=container.querySelector('[data-notice]');
                     notice.textContent=`${result.username}: ${result.message}`; notice.hidden=false;
-                    form.reset(); id=null; submittedPayload='';
+                    form.reset(); syncRole(); id=null; submittedPayload='';
                 });
             };
             const role=form.elements.role, chosen=form.elements.company_id;
-            chosen.addEventListener('change',()=>{ role.disabled=chosen.value===NEW_COMPANY; });
+            chosen.addEventListener('change',syncRole);
             await loadCompanies();
         } catch (error) {
             if (!disposed) onAllowed();
             if (!disposed) container.innerHTML=`<p class="access-note" role="status">User management unavailable: ${e(error.message)}</p>`;
         }
+    }
+    // A new company's first user is always its owner. The box only shows that:
+    // a disabled field is not submitted, so "owner" is never sent.
+    function syncRole() {
+        const role=container.querySelector('[name=role]');
+        role.disabled=container.querySelector('[name=company_id]').value===NEW_COMPANY;
+        if (role.disabled) role.value='owner';
+        else if (role.value==='owner') role.value='staff';
     }
     async function loadCompanies() {
         companyRequest?.abort(); companyRequest=new AbortController();
@@ -63,7 +71,7 @@ export function mountUserAdmin(container, repository, onAllowed = () => {}) {
             companies=result.rows; hasNext=result.hasNext;
             select.innerHTML=`<option value="${NEW_COMPANY}">Their own new company</option>`+companies.map(row=>`<option value="${e(row.id)}">${e(row.name)}</option>`).join('');
             select.disabled=false; submit.disabled=false;
-            container.querySelector('[name=role]').disabled=true;
+            syncRole();
             previous.disabled=page===0; next.disabled=!hasNext;
             container.querySelector('[data-company-count]').textContent=`Page ${page+1}`;
         } catch (error) {
