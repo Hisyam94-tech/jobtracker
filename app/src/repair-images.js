@@ -34,23 +34,26 @@ export class RepairImages {
     }
 }
 
-export function mountRepairImages(container, dialog, service, initial = [], editable = true, captions = false) {
+export function mountRepairImages(container, dialog, service, initial = [], editable = true) {
     if (!Array.isArray(initial)) throw new Error('This order has invalid image data.');
     let entries = initial.map(reference => ({reference, caption: reference?.caption || '', preview: '', error: ''})), pending = false;
     const controller = new AbortController(), urls = new Set();
     const urlFor = blob => { const url = URL.createObjectURL(blob); urls.add(url); return url; };
-    container.innerHTML = `<div class="repair-image-heading"><h3>Device images</h3><span data-image-count></span></div>${editable ? `<label class="repair-image-upload">${icon('plus')}<strong>Add images</strong><span>JPG, PNG, WebP or GIF · Up to 5 images, 5 MB each</span><input type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple aria-label="Add device images"></label>` : ''}<p class="image-error" role="alert" hidden></p><div class="repair-image-grid"></div>`;
+    const camera = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 8h4l2-3h6l2 3h4v12H3z"/><circle cx="12" cy="13" r="3.5"/></svg>';
+    // The first tile of the grid adds photos; the photos follow it.
+    const tile = editable ? `<label class="repair-image-upload">${camera}<strong>Add photo</strong><input type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple aria-label="Add device images"></label>` : '';
+    container.innerHTML = `<div class="repair-image-heading"><h3>Device images</h3><span data-image-count></span></div><p class="image-error" role="alert" hidden></p><div class="repair-image-grid">${tile}</div>${editable ? '<p class="repair-image-hint">JPG, PNG, WebP or GIF. Up to 5 photos, 5 MB each.</p>' : '<p class="repair-image-hint" data-no-images hidden>No photos yet.</p>'}`;
     const grid = container.querySelector('.repair-image-grid'), input = container.querySelector('input');
     const errorBox = container.querySelector('.image-error');
     function error(text) { errorBox.textContent = text; errorBox.hidden = !text; }
     function render() {
-        container.querySelector('[data-image-count]').textContent = `${entries.length} / 5`;
-        grid.innerHTML = entries.map((entry, index) => `<figure>${entry.preview ? `<a href="${e(entry.preview)}" target="_blank" rel="noopener" aria-label="Open image ${index + 1}"><img src="${e(entry.preview)}" alt="${e(entry.reference?.name || entry.file?.name || 'Device image ' + (index + 1))}"></a>` : `<p>${e(entry.error || 'Loading image...')}</p>`}${editable ? `<button type="button" data-remove-image="${index}" aria-label="Remove image ${index + 1}">${icon('close')}</button>` : ''}${editable && captions ? `<input type="text" data-caption="${index}" maxlength="80" placeholder="Caption" aria-label="Caption for image ${index + 1}" value="${e(entry.caption)}">` : entry.caption ? `<figcaption>${e(entry.caption)}</figcaption>` : ''}</figure>`).join('');
+        container.querySelector('[data-image-count]').textContent = `${entries.length} of 5`;
+        grid.querySelectorAll('figure').forEach(figure => figure.remove());
+        grid.insertAdjacentHTML('beforeend', entries.map((entry, index) => `<figure>${entry.preview ? `<a href="${e(entry.preview)}" target="_blank" rel="noopener" aria-label="Open image ${index + 1}"><img src="${e(entry.preview)}" alt="${e(entry.reference?.name || entry.file?.name || 'Device image ' + (index + 1))}"></a>` : `<p>${e(entry.error || 'Loading image...')}</p>`}${editable ? `<button type="button" data-remove-image="${index}" aria-label="Remove image ${index + 1}">${icon('close')}</button>` : ''}</figure>`).join(''));
+        const add = grid.querySelector('.repair-image-upload'), empty = container.querySelector('[data-no-images]');
+        if (add) add.hidden = entries.length >= 5;
+        if (empty) empty.hidden = entries.length > 0;
     }
-    grid.addEventListener('input', event => {
-        const index = event.target.dataset.caption;
-        if (index !== undefined) entries[Number(index)].caption = event.target.value;
-    });
     grid.addEventListener('click', event => {
         const button = event.target.closest('[data-remove-image]');
         if (!button || pending) return;

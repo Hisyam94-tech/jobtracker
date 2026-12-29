@@ -4,7 +4,7 @@ import {readLogo, readStamp, reportPhoto} from './report-images.js?v=2';
 import {mountUserAdmin} from './user-admin.js?v=5';
 import {customersHtml, mountCustomers, customerDialog} from './customers.js?v=3';
 import {attachRepairSuggestions, fillCustomer, showNewCustomer} from './repair-controls.js?v=2';
-import {RepairImages, mountRepairImages} from './repair-images.js?v=2';
+import {RepairImages, mountRepairImages} from './repair-images.js?v=3';
 import {openDateRange} from './date-range.js';
 import {Auth} from './auth.js?v=3';
 import {mountPasskeys, passkeyMessage, passkeyDevice, offerPasskey, markPasskeyOffered} from './passkeys.js?v=2';
@@ -478,7 +478,7 @@ function editor(record = null) {
     if (isOrder) {
         dialog.classList.add('repair-dialog');
         attachRepairSuggestions(dialog, repository, companyId);
-        images = mountRepairImages(dialog.querySelector('[data-repair-images]'), dialog, new RepairImages(auth, companyId), item.images || [], true, isServiceReport());
+        images = mountRepairImages(dialog.querySelector('[data-repair-images]'), dialog, new RepairImages(auth, companyId), item.images || [], true);
         const received = form.elements.date_received, completed = form.elements.end_date;
         const updateMinimum = () => { completed.min = received.value; };
         received.addEventListener('change', updateMinimum); updateMinimum();

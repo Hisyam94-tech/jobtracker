@@ -207,3 +207,14 @@ dialog,.form-dialog{border-radius:18px}
 .status-steps input:checked+em{font-size:0}
 .status-steps input:checked+em::after{content:"";width:18px;height:18px;background:#0b57d0;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12l5 5 9-10'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12l5 5 9-10'/%3E%3C/svg%3E") center/contain no-repeat}
 .field input[name=end_date]:disabled{background:#eef0f4;color:#98a2b3;opacity:1}
+/* Device images: an add tile followed by the photos, three to a row on phones. */
+.repair-image-heading>span{padding:4px 10px;border-radius:99px;background:#e8f0fd;color:#0b57d0;font-size:12px;font-weight:600}
+.repair-images .repair-image-grid{margin-top:0}
+.repair-image-grid figure{border:0;border-radius:14px;background:#eef0f4}.repair-image-grid img{border-radius:14px}
+.repair-image-grid .repair-image-upload{justify-content:center;gap:6px;aspect-ratio:1;min-width:0;padding:6px;border:2px dashed #9db8ea;border-radius:14px;background:#f3f7fe}
+.repair-image-grid .repair-image-upload[hidden]{display:none}
+.repair-image-grid .repair-image-upload>svg{width:24px;height:24px;fill:none;stroke:#0b57d0;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.repair-image-grid .repair-image-upload strong{font-size:12px;color:#0b57d0}
+.repair-image-grid figure button{top:6px;right:6px;width:28px;height:28px;min-height:28px;padding:0;background:rgba(15,23,42,.65);color:#fff;box-shadow:none}
+.repair-image-grid figure button::after{content:"";position:absolute;inset:-6px}
+.repair-image-hint{margin:10px 0 0;font-size:12px;color:#667085}
