@@ -71,6 +71,7 @@ class MockSupabase:
             else:
                 raise AssertionError('Password login must use the username Edge Function')
             return reply(self.session())
+        if path == '/auth/v1/passkeys': return reply([])
         if path == '/auth/v1/user':
             return reply(self.user)
         if path == '/auth/v1/recover':

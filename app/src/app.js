@@ -4,6 +4,7 @@ import {attachRepairSuggestions} from './repair-controls.js';
 import {RepairImages, mountRepairImages} from './repair-images.js';
 import {openDateRange} from './date-range.js';
 import {Auth} from './auth.js';
+import {mountPasskeys, passkeyMessage, passkeyDevice} from './passkeys.js';
 import {Repository} from './data.js';
 import {escapeHtml as e, money, icon, iconButton, field, modal, submitForm, showError, statusLabel} from './ui.js';
 import {TEMPLATES, openInvoice} from './invoice.js';
@@ -11,7 +12,7 @@ import {logo, navigation, homeHtml, listHtml, rowsHtml, reportHtml, summarizeRev
 
 const root = document.querySelector('#app');
 const state = {context: null, membership: null, view: 'home', rows: [], search: '', status: '', cursors: [null], page: 0, hasNext: false, generation: 0, controller: null};
-let auth, repository, disposeCustomers, disposeUserAdmin;
+let auth, repository, disposeCustomers, disposeUserAdmin, disposePasskeys;
 const errorBox = '<p class="error" data-error role="alert" hidden></p>';
 const workspaceLoader = '<div class="workspace-loader" role="status" aria-label="Loading JobTracker"><img src="./src/assets/jobtracker.png" alt="" width="64" height="64"><span class="workspace-loader-spinner" aria-hidden="true"></span></div>';
 const brand = `${logo}<span>JobTracker</span>`;
@@ -22,6 +23,7 @@ const company = () => state.membership.company;
 function cancelWork() {
     disposeCustomers?.(); disposeCustomers = null;
     disposeUserAdmin?.(); disposeUserAdmin = null;
+    disposePasskeys?.(); disposePasskeys = null;
     state.generation++;
     state.controller?.abort();
     document.querySelectorAll('dialog').forEach(dialog => dialog.close());
@@ -34,7 +36,7 @@ function authLayout(content) {
     root.innerHTML = `<div class="auth-layout"><section class="auth-content"><div class="auth-card"><a class="auth-brand" href="./">${logo}<span>JobTracker</span></a>${content}</div></section></div>`;
 }
 function login(message = '') {
-    authLayout(`<h1>Sign in</h1><form data-form="login">${errorBox}<fieldset><label class="field"><span>Username</span><input name="username" type="text" required maxlength="32" autocomplete="username" autocapitalize="none" spellcheck="false"></label><label class="field"><span>Password</span><span class="password-input"><input name="password" type="password" required autocomplete="current-password"><button type="button" data-action="password-visibility" aria-label="Show password" title="Show password">${icon('eye')}</button></span></label><div class="form-link-row"><button class="text-button" type="button" data-action="forgot">Forgot password?</button></div><button class="primary full" type="submit">Sign in ${icon('arrow')}</button></fieldset></form><p class="access-note">Need an account? Ask your administrator.</p>`);
+    authLayout(`<h1>Sign in</h1><form data-form="login">${errorBox}<fieldset><label class="field"><span>Username</span><input name="username" type="text" required maxlength="32" autocomplete="username" autocapitalize="none" spellcheck="false"></label><label class="field"><span>Password</span><span class="password-input"><input name="password" type="password" required autocomplete="current-password"><button type="button" data-action="password-visibility" aria-label="Show password" title="Show password">${icon('eye')}</button></span></label><div class="form-link-row"><button class="text-button" type="button" data-action="forgot">Forgot password?</button></div><button class="primary full" type="submit">Sign in ${icon('arrow')}</button>${passkeyDevice() ? '<button class="secondary full passkey-login" type="button" data-action="passkey-login">Sign in with Face ID or passkey</button>' : ''}</fieldset></form><p class="access-note">Need an account? Ask your administrator.</p>`);
     showError(root, message);
 }
 function forgot() {
@@ -91,6 +93,7 @@ function monthRange() {
 function renderWorkspace() {
     disposeCustomers?.(); disposeCustomers = null;
     disposeUserAdmin?.(); disposeUserAdmin = null;
+    disposePasskeys?.(); disposePasskeys = null;
     const memberships = state.context.memberships.filter(m => m.status === 'active' && m.company?.status === 'active');
     const report = state.reportRange || monthRange();
     const content = state.view === 'settings' ? settingsHtml() : state.view === 'customers' ? `<section class="settings-panel">${customersHtml()}</section>` : state.view === 'home' ? homeHtml(state.context.profile,state.membership.role) : state.view === 'revenue' ? reportHtml(report.from,report.to) : listHtml(state);
@@ -98,6 +101,7 @@ function renderWorkspace() {
     if (state.view === 'customers') disposeCustomers = mountCustomers(root.querySelector('.customer-settings'), repository, company().id);
     if (state.view === 'settings') {
         disposeUserAdmin = mountUserAdmin(root.querySelector('[data-user-management]'), repository);
+        disposePasskeys = mountPasskeys(root.querySelector('[data-passkeys]'), auth);
     }
     root.querySelector('#company-select').onchange = event => selectCompany(event.target.value);
 }
@@ -186,7 +190,7 @@ function orderDetail(record) {
 }
 function settingsHtml() {
     const current = company();
-    return `<section class="settings-panel"><div class="settings-title"><div><h2>Company profile</h2></div></div><form data-form="company">${errorBox}<fieldset ${canAdmin() ? '' : 'disabled'}>${field('Company name', 'name', current.name, {required: true, max: 150})}<label class="field"><span>Invoice style</span><select name="template" required><option value="">Choose an invoice style</option>${templateOptions(current.invoice_template)}</select></label>${canAdmin() ? '<button class="primary" type="submit">Save company details</button>' : ''}</fieldset><p class="notice" data-notice role="status" hidden></p></form>${canAdmin() ? '' : '<p class="access-note">An owner or administrator can edit company details.</p>'}<div data-user-management></div><div class="settings-divider"></div><h3>Your account</h3><p class="muted">${e(auth.session.user.email)}</p><button class="secondary" data-action="change-password">Change password</button></section>`;
+    return `<section class="settings-panel"><div class="settings-title"><div><h2>Company profile</h2></div></div><form data-form="company">${errorBox}<fieldset ${canAdmin() ? '' : 'disabled'}>${field('Company name', 'name', current.name, {required: true, max: 150})}<label class="field"><span>Invoice style</span><select name="template" required><option value="">Choose an invoice style</option>${templateOptions(current.invoice_template)}</select></label>${canAdmin() ? '<button class="primary" type="submit">Save company details</button>' : ''}</fieldset><p class="notice" data-notice role="status" hidden></p></form>${canAdmin() ? '' : '<p class="access-note">An owner or administrator can edit company details.</p>'}<div data-user-management></div><div class="settings-divider"></div><h3>Your account</h3><p class="muted">${e(auth.session.user.email)}</p><button class="secondary" data-action="change-password">Change password</button><div class="settings-divider"></div><h3>Passkeys</h3><div data-passkeys></div></section>`;
 }
 async function loadList() {
     state.controller?.abort();
@@ -370,6 +374,13 @@ root.addEventListener('click', async event => {
                 const input = button.previousElementSibling;
                 const show = input.type === 'password'; input.type = show ? 'text' : 'password';
                 button.setAttribute('aria-label', show ? 'Hide password' : 'Show password'); button.title = show ? 'Hide password' : 'Show password'; break;
+            }
+            case 'passkey-login': {
+                button.disabled = true;
+                showError(root, '');
+                try { await auth.signInWithPasskey(); }
+                catch (error) { showError(root, passkeyMessage(error)); break; }
+                await loadContext(); break;
             }
             case 'forgot': forgot(); break;
             case 'login': login(); break;
