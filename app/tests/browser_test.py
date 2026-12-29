@@ -155,7 +155,7 @@ def run():
             page.scenario=scenario
             page.on('pageerror',lambda error:page.errors.append(str(error)))
             page.goto(base)
-            expect(page.get_by_role('heading',name='Sign in to your workspace')).to_be_visible()
+            expect(page.get_by_role('heading',name='Sign in')).to_be_visible()
             assert not mock.calls, 'Anonymous page must not contact Auth or business tables.'
             return page,mock
         def navigate(page, view):
@@ -174,7 +174,7 @@ def run():
             page.get_by_label('Password',exact=True).fill(password)
             page.get_by_role('button',name='Sign in',exact=True).click()
             if password != 'wrong' and page.scenario not in ['new','multi','suspended']:
-                expect(page.get_by_role('heading',name='At a glance')).to_be_visible()
+                expect(page.get_by_role('heading',name='Overview')).to_be_visible()
                 expect(page.locator('[data-metric="total"]')).to_have_text('1')
                 if page.scenario == 'owner' and page.viewport_size['width'] < 768:
                     page.screenshot(path=str(Path(__file__).parent/'home-mobile.png'),full_page=True)
@@ -233,7 +233,7 @@ def run():
         page.get_by_role('button',name='Save company details',exact=True).click()
         expect(page.get_by_text('Company details saved.',exact=True)).to_be_visible()
         page.get_by_role('button',name='Sign out',exact=True).click()
-        expect(page.get_by_role('heading',name='Sign in to your workspace')).to_be_visible()
+        expect(page.get_by_role('heading',name='Sign in')).to_be_visible()
         assert page.evaluate('sessionStorage.length')==0
         assert not page.errors,page.errors
         page.context.close()
@@ -246,7 +246,7 @@ def run():
         page.get_by_label('Company name',exact=True).fill('New Repair Company')
         page.get_by_label('Invoice style').select_option('modern_v1')
         page.get_by_role('button',name='Create company').click()
-        expect(page.get_by_role('heading',name='At a glance',exact=True)).to_be_visible()
+        expect(page.get_by_role('heading',name='Overview',exact=True)).to_be_visible()
         assert mock.companies[COMPANY]['name']=='New Repair Company'
         assert not page.errors,page.errors
         page.context.close()
@@ -259,7 +259,7 @@ def run():
         page.get_by_role('button',name='Edit profile',exact=True).click()
         page.get_by_label('Your name',exact=True).fill('Updated Owner')
         page.get_by_role('button',name='Save profile',exact=True).click()
-        expect(page.get_by_role('heading',name='Updated Owner',exact=True)).to_be_visible()
+        expect(page.locator('.home-heading')).to_contain_text('Updated Owner')
         navigate(page,'revenue')
         expect(page.locator('.revenue-summary')).to_contain_text('100.25')
         expect(page.locator('.revenue-breakdown')).to_contain_text('Alex Tan')
@@ -292,22 +292,22 @@ def run():
                 page.get_by_role('button',name='Company',exact=True).click()
                 expect(page.get_by_label('Company name',exact=True)).to_be_disabled()
             elif scenario=='multi':
-                expect(page.get_by_role('heading',name='Choose a workspace')).to_be_visible()
+                expect(page.get_by_role('heading',name='Choose a company')).to_be_visible()
                 page.get_by_role('button',name='CircuitCare Test owner').click()
                 navigate(page,'orders')
                 expect(records_text(page,'Alex Tan')).to_be_visible()
                 page.locator('#company-select').select_option(OTHER)
-                expect(page.get_by_role('heading',name='At a glance')).to_be_visible()
+                expect(page.get_by_role('heading',name='Overview')).to_be_visible()
                 expect(page.locator('[data-metric=total]')).to_have_text('0')
                 navigate(page,'orders')
-                expect(page.get_by_role('heading',name='Your next repair starts here')).to_be_visible()
+                expect(page.get_by_role('heading',name='No orders yet')).to_be_visible()
                 assert records_text(page,'Alex Tan').count()==0
             else:
-                expect(page.get_by_text('Page 1 - 50 records - up to 50 per page')).to_be_visible()
+                expect(page.get_by_text('Page 1 · 50 records')).to_be_visible()
                 page.get_by_role('button',name='Next',exact=True).click()
-                expect(page.get_by_text('Page 2 - 0 records - up to 50 per page')).to_be_visible()
+                expect(page.get_by_text('Page 2 · 0 records')).to_be_visible()
                 page.get_by_role('button',name='Previous',exact=True).click()
-                expect(page.get_by_text('Page 1 - 50 records - up to 50 per page')).to_be_visible()
+                expect(page.get_by_text('Page 1 · 50 records')).to_be_visible()
             assert not page.errors,page.errors
             page.context.close()
         print('PASS: suspended access, staff permissions, company isolation in queries/UI, keyset pagination',flush=True)
@@ -335,7 +335,7 @@ def run():
         mock.scenario='expired'
         page.evaluate("const key=Object.keys(sessionStorage)[0];const session=JSON.parse(sessionStorage.getItem(key));session.expires_at=1;sessionStorage.setItem(key,JSON.stringify(session));")
         page.reload()
-        expect(page.get_by_role('heading',name='Sign in to your workspace')).to_be_visible()
+        expect(page.get_by_role('heading',name='Sign in')).to_be_visible()
         assert not page.errors,page.errors
         page.context.close()
         print('PASS: password reset, recovery callback, password save, session restore/refresh and revoked-session cleanup',flush=True)

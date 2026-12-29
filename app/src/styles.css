@@ -173,3 +173,25 @@
 @media(min-width:768px) and (max-width:1100px){.data-table th,.data-table td{padding-left:8px;padding-right:8px}.data-table .row-actions{width:112px}}
 /* Upright tablets: tighter table so every column and action fits. */
 @media(min-width:768px) and (max-width:900px){.page-content{padding-left:12px;padding-right:12px}.table-scroll .data-table{min-width:0;font-size:12px}.table-scroll .data-table th,.table-scroll .data-table td{padding:10px 5px;white-space:normal}.table-scroll .data-table .row-actions{width:73px}}
+
+/* Plain, compact dashboard. */
+.home-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:16px}
+.home-heading h1{font-size:22px}
+.home-heading p{font-size:13px;color:#4b5563;margin-top:4px}
+.home-heading .text-button{font-size:13px}
+.home-heading .secondary{font-size:12px;min-height:38px;padding:8px 12px}
+.home-role{text-transform:capitalize}
+.home-page .home-metric{display:flex;flex-direction:column;align-items:flex-start;gap:8px;min-height:0;padding:16px;border-radius:10px;box-shadow:none;background:#fff}
+.home-page .home-metric-label{display:flex;align-items:center;gap:8px;font-size:13px;color:#4b5563}
+.home-page .home-metric-label svg{width:18px;height:18px}
+.home-page .home-metric-value{font-size:28px;line-height:1.2;padding:0;margin:0}
+.home-page .home-metric-sub{font-size:12px;margin:0}
+.auth-card h1{margin-bottom:20px}
+
+/* Login and account screens: one plain card. */
+.auth-layout{background:#f3f4f6}
+.auth-content{min-height:100dvh;justify-content:center;padding:24px 16px}
+.auth-card{box-shadow:none;border-radius:12px;max-width:380px}
+.auth-brand{display:flex;align-items:center;gap:10px;margin-bottom:24px;color:#0f172a;text-decoration:none;font-weight:700;font-size:17px}
+.auth-brand img{width:36px;height:36px;border-radius:8px}
+.auth-card h1{font-size:22px}

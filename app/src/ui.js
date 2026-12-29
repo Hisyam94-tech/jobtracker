@@ -15,6 +15,7 @@ export const icons = {
     plus: '<path d="M12 5v14M5 12h14"/>',
     arrow: '<path d="M5 12h14m-6-6 6 6-6 6"/>',
     close: '<path d="m6 6 12 12M18 6 6 18"/>',
+    note: '<path d="M4 4h16v12H9l-5 4zM8 9h8M8 12h5"/>',
     edit: '<path d="m15 5 4 4M4 20l4-1L20 7a2.8 2.8 0 0 0-4-4L4 15z"/>',
     eye: '<path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/>',
     logout: '<path d="M9 4H4v16h5M9 12h12m-4-4 4 4-4 4"/>',
