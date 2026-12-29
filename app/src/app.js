@@ -1,3 +1,4 @@
+import {signaturesDialog} from './signatures.js';
 import {discountOf} from './charges.js';
 import {readLogo, reportPhoto} from './report-images.js';
 import {mountUserAdmin} from './user-admin.js?v=4';
@@ -10,7 +11,7 @@ import {mountPasskeys, passkeyMessage, passkeyDevice, offerPasskey, markPasskeyO
 import {Repository} from './data.js?v=6';
 import {avatarUrl, mountPicture, pictureField, removeAvatar} from './avatar.js';
 import {escapeHtml as e, money, icon, iconButton, field, modal, submitForm, showError, statusLabel} from './ui.js';
-import {TEMPLATES, openInvoice} from './invoice.js?v=3';
+import {TEMPLATES, openInvoice} from './invoice.js?v=4';
 import {logo, navigation, homeHtml, listHtml, rowsHtml, reportHtml, summarizeRevenue, reportResultHtml} from './workspace-view.js?v=5';
 
 const root = document.querySelector('#app');
@@ -178,11 +179,15 @@ async function showInvoice(record, current) {
     const generation = state.generation;
     const customer = record.customer_id ? await repository.customerContact(current.id, record.customer_id) : null;
     const service = new RepairImages(auth, record.company_id);
+    const load = async reference => reportPhoto(await service.preview(reference));
     const photos = await Promise.all((record.images || []).map(async reference => {
-        try { return {caption: reference.caption || '', src: await reportPhoto(await service.preview(reference))}; }
+        try { return {caption: reference.caption || '', src: await load(reference)}; }
         catch { return {caption: reference.caption || 'Photo unavailable', src: ''}; }
     }));
-    if (generation === state.generation) openInvoice(record, current, {customer, photos});
+    // A signed report must not print with a signature silently missing.
+    const signatures = {};
+    for (const [key, reference] of Object.entries(record.service?.signatures || {})) signatures[key] = await load(reference);
+    if (generation === state.generation) openInvoice(record, current, {customer, photos, signatures});
 }
 async function openRecord(action, recordId) {
     const generation = state.generation, id = company().id, kind = state.view;
@@ -190,6 +195,11 @@ async function openRecord(action, recordId) {
     if (generation !== state.generation) return;
     if (action === 'detail') orderDetail(record);
     if (action === 'edit') editor(record);
+    if (action === 'sign') signaturesDialog(record, new RepairImages(auth, record.company_id), async service => {
+        if (generation !== state.generation) throw new Error('The workspace changed. Reopen this order.');
+        await repository.save('orders', id, {service}, record);
+        if (generation === state.generation) await loadList();
+    });
     if (action === 'notes') notesDialog(record);
     if (action === 'delete') deleteDialog(record);
     if (action === 'invoice') {
@@ -201,7 +211,7 @@ function orderMenu(recordId) {
     const row = state.rows.find(item => item.id === recordId);
     if (!row) return;
     const choice = (action, name, label) => `<button class="${action === 'delete' ? 'danger' : 'secondary'}" type="button" data-choice="${action}">${icon(name)}${label}</button>`;
-    const dialog = modal(`Order ${row.order_number}`, `<div class="add-menu">${choice('detail', 'eye', 'View order')}${choice('invoice', 'orders', 'View invoice')}${choice('notes', 'note', 'Order notes')}${choice('edit', 'edit', 'Edit order')}${canAdmin() ? choice('delete', 'trash', 'Delete order') : ''}</div>`);
+    const dialog = modal(`Order ${row.order_number}`, `<div class="add-menu">${choice('detail', 'eye', 'View order')}${choice('invoice', 'orders', 'View invoice')}${choice('notes', 'note', 'Order notes')}${choice('edit', 'edit', 'Edit order')}${isServiceReport() ? choice('sign', 'note', 'Signatures') : ''}${canAdmin() ? choice('delete', 'trash', 'Delete order') : ''}</div>`);
     dialog.addEventListener('click', event => {
         const action = event.target.closest('[data-choice]')?.dataset.choice;
         if (!action) return;
