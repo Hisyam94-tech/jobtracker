@@ -446,9 +446,11 @@ function serviceValues(values, record) {
 }
 function editOrderContent(item) {
     const status = item.status || 'in-progress';
-    const chips = ['in-progress', 'completed', 'Pending-Payment', 'cancelled'].map(value => `<label><input type="radio" name="status" value="${value}" ${status === value ? 'checked' : ''}><span>${statusLabel(value)}</span></label>`).join('');
+    // The usual path is shown as steps; cancelling sits apart from it.
+    const radio = value => `<input type="radio" name="status" value="${value}" ${status === value ? 'checked' : ''}>`;
+    const steps = ['in-progress', 'Pending-Payment', 'completed'].map((value, index) => `<label>${radio(value)}<em aria-hidden="true">${index + 1}</em><span>${statusLabel(value)}</span></label>`).join('');
     const hidden = ['phone', 'email', 'customer_id', 'customer_address'].map(name => `<input type="hidden" name="${name}" value="${e(item[name])}">`).join('');
-    return `<section class="edit-card"><h3>Status</h3><div class="status-chips" role="radiogroup" aria-label="Status">${chips}</div></section><section class="edit-card"><h3>Customer and device</h3><div class="form-grid">${field('Order number', 'order_number', item.order_number, {required: true, max: 20})}${field('Customer name', 'customer_name', item.customer_name, {required: true, max: 100})}<div class="field wide new-customer" data-new-customer hidden><button class="secondary" type="button" data-action="add-new-customer"></button></div>${field('Device', 'device', item.device, {required: true, max: 100})}${hidden}<label class="field wide"><span>Issue description</span><textarea name="issue" required rows="3">${e(item.issue)}</textarea></label>${isServiceReport() ? serviceFields(item.service || {}) : ''}</div></section><section class="edit-card"><h3>Dates</h3><div class="form-grid edit-dates">${field('Date received', 'date_received', item.date_received || localDate(), {type: 'date', required: true})}${field('Date completed (optional)', 'end_date', item.end_date, {type: 'date'})}</div></section><section class="repair-images edit-card" data-repair-images></section><section class="edit-card"><div class="section-heading"><h3>Components &amp; charges</h3><button type="button" class="text-button" data-action="add-component">+ Add charge</button></div><p class="muted small">Invoice totals use these charges.</p><div data-components>${(item.components_changed || []).map(componentRow).join('')}</div></section>`;
+    return `<section class="edit-card"><h3>Status</h3><div class="status-picker" role="radiogroup" aria-label="Status"><div class="status-steps">${steps}</div><label class="status-cancel">${radio('cancelled')}<span class="cancel-offer">Cancel this order</span><span class="cancel-done">Order cancelled. Tap a step to undo.</span></label></div></section><section class="edit-card"><h3>Customer and device</h3><div class="form-grid">${field('Order number', 'order_number', item.order_number, {required: true, max: 20})}${field('Customer name', 'customer_name', item.customer_name, {required: true, max: 100})}<div class="field wide new-customer" data-new-customer hidden><button class="secondary" type="button" data-action="add-new-customer"></button></div>${field('Device', 'device', item.device, {required: true, max: 100})}${hidden}<label class="field wide"><span>Issue description</span><textarea name="issue" required rows="3">${e(item.issue)}</textarea></label>${isServiceReport() ? serviceFields(item.service || {}) : ''}</div></section><section class="edit-card"><h3>Dates</h3><div class="form-grid edit-dates">${field('Date received', 'date_received', item.date_received || localDate(), {type: 'date', required: true})}${field('Date completed (optional)', 'end_date', item.end_date, {type: 'date'})}</div></section><section class="repair-images edit-card" data-repair-images></section><section class="edit-card"><div class="section-heading"><h3>Components &amp; charges</h3><button type="button" class="text-button" data-action="add-component">+ Add charge</button></div><p class="muted small">Invoice totals use these charges.</p><div data-components>${(item.components_changed || []).map(componentRow).join('')}</div></section>`;
 }
 function editor(record = null) {
     const kind = state.view;
@@ -478,6 +480,14 @@ function editor(record = null) {
         const received = form.elements.date_received, completed = form.elements.end_date;
         const updateMinimum = () => { completed.min = received.value; };
         received.addEventListener('change', updateMinimum); updateMinimum();
+        // A completed order needs the date it was completed.
+        const requireCompleted = () => {
+            completed.required = form.elements.status.value === 'completed';
+            completed.closest('.field').querySelector('span').textContent = completed.required ? 'Date completed' : 'Date completed (optional)';
+        };
+        form.addEventListener('change', requireCompleted); requireCompleted();
+        // The browser's own scroll can leave the field hidden behind the Save bar.
+        completed.addEventListener('invalid', () => setTimeout(() => completed.scrollIntoView({block: 'center'})));
     }
     dialog.addEventListener('click', event => {
         const action = event.target.closest('[data-action]')?.dataset.action;
@@ -507,6 +517,7 @@ function editor(record = null) {
                 payload.customer_id = values.customer_id || null;
                 payload.customer_address = values.customer_address.trim() || null;
                 if (isServiceReport()) payload.service = serviceValues(values, record);
+                if (payload.status === 'completed' && !payload.end_date) throw new Error('Enter the date completed for a completed order.');
                 if (payload.end_date && payload.end_date < payload.date_received) throw new Error('Completion date cannot be before the received date.');
                 payload.components_changed = Array.from(form.querySelectorAll('.component-row'), readCharge);
                 if (payload.components_changed.some(c => !c.name || !Number.isFinite(c.cost) || c.cost < 0)) throw new Error('Each charge needs a description and a nonnegative amount.');
