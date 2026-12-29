@@ -159,6 +159,8 @@ class MockSupabase:
             if self.scenario == 'report-overflow': return reply([self.order] * 501)
             return reply([self.order] if query['company_id']=='eq.'+COMPANY else [])
         if query.get('select') == '*': return reply([record])
+        if query.get('select') == 'order_number':
+            return reply([{'order_number': self.order['order_number']}] if query['company_id'] == 'eq.' + COMPANY else [])
         assert int(query['limit']) == 51
         assert query['order'] == 'created_at.desc,id.desc'
         if query['company_id'] == 'eq.'+OTHER: return reply([])
@@ -240,6 +242,7 @@ def run():
         assert mock.order['updates'][0]['text']=='Waiting for parts'
         page.locator('.mobile-tab-bar [data-action=add-menu]').click()
         page.get_by_role('button',name='New order',exact=True).click()
+        expect(page.get_by_label('Order number',exact=True)).to_have_value('JT0002')
         for label,value in [('Order number','JT0002'),('Customer name','Jamie'),('Phone','0123456789'),('Device','Phone'),('Issue description','Repair port')]:
             page.get_by_label(label,exact=True).fill(value)
         page.get_by_role('button',name='Add charge').click()

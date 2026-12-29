@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {Auth, ApiError} from '../src/auth.js';
-import {Repository} from '../src/data.js';
+import {Repository, nextOrderNumber} from '../src/data.js';
 import {invoiceHtml} from '../src/invoice.js';
 import {summarizeRevenue, reportResultHtml} from '../src/workspace-view.js';
 
@@ -174,4 +174,12 @@ test('customer edits are company scoped, optimistic, and do not overwrite owners
     assert.equal(url.searchParams.get('updated_at'),'eq.'+record.updated_at);
     assert.equal(calls[0].options.method,'PATCH');
     assert.deepEqual(calls[0].options.body,payload);
+});
+
+test('next order number continues the newest prefix and keeps its width', () => {
+    assert.equal(nextOrderNumber([]), 'JT0001');
+    assert.equal(nextOrderNumber(['walk-in']), 'JT0001');
+    assert.equal(nextOrderNumber(['JT0002', 'JT0009', 'OLD500']), 'JT0010');
+    assert.equal(nextOrderNumber(['walk-in', 'R-99']), 'R-100');
+    assert.equal(nextOrderNumber(['9'.repeat(20)]), '');
 });
