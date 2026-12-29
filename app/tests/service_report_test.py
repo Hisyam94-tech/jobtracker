@@ -78,10 +78,25 @@ def run():
             page.get_by_label('Remarks').fill('Cash terms only.')
             page.get_by_label('Bank name').fill('Test Bank')
             page.get_by_label('Account number').fill('000111')
+            pad = page.locator('[data-company-pad]')
+            pad.scroll_into_view_if_needed()
+            box = pad.bounding_box()
+            page.mouse.move(box['x'] + 30, box['y'] + box['height'] * .6)
+            page.mouse.down()
+            for step in range(1, 9):
+                page.mouse.move(box['x'] + 30 + step * 28, box['y'] + box['height'] * (.3 if step % 2 else .7))
+            page.mouse.up()
+            page.locator('[name=stamp_file]').set_input_files({'name': 'stamp.png', 'mimeType': 'image/png', 'buffer': PNG})
+            page.screenshot(path=str(Path(__file__).parent / 'company-signature.png'))
             page.get_by_role('button', name='Save company details', exact=True).click()
             expect(page.get_by_text('Company details saved.', exact=True)).to_be_visible()
             assert mock.reports[-1]['logo'].startswith('data:image/png;base64,') and mock.reports[-1]['bank_name'] == 'Test Bank'
             expect(page.locator('.report-logo')).to_be_visible()
+            assert mock.reports[-1]['signature'].startswith('data:image/png;base64,') and mock.reports[-1]['stamp'].startswith('data:image/png;base64,')
+            # Saving again without touching them keeps both.
+            page.get_by_role('button', name='Save company details', exact=True).click()
+            expect(page.get_by_text('Company details saved.', exact=True)).to_be_visible()
+            assert mock.reports[-1]['signature'] and mock.reports[-1]['stamp'] == mock.reports[0]['stamp']
 
             page.locator('.mobile-tab-bar button[data-view=orders]').click()
             page.locator('.row-menu:visible').first.click()
@@ -92,6 +107,9 @@ def run():
                 expect(report.locator('body')).to_contain_text(text, ignore_case=True)
             expect(report.locator('.grand-total')).to_contain_text('RM 10.00')
             expect(report.locator('.photos img')).to_have_count(1)
+            expect(report.locator('.ink img')).to_have_count(2)
+            page.set_viewport_size({'width': 900, 'height': 1500})
+            page.locator('iframe[title="Repair invoice"]').screenshot(path=str(Path(__file__).parent / 'service-report-company.png'))
             frame = page.locator('iframe[title="Repair invoice"]').element_handle().content_frame()
             frame.wait_for_load_state()
             assert frame.evaluate('document.documentElement.scrollWidth <= innerWidth + 1')
@@ -125,7 +143,7 @@ def run():
             assert mock.order['service']['serial_number'] == 'SN-1'
             page.locator('.row-menu:visible').first.click()
             page.locator('dialog').get_by_role('button', name='View invoice', exact=True).click()
-            expect(report.locator('.ink img')).to_have_count(3)
+            expect(report.locator('.ink img')).to_have_count(4)
             # The drawn signature, not a blank picture, reaches the report.
             assert report.locator('.ink img.sign').first.evaluate('''image => {
                 const canvas = document.createElement('canvas'); canvas.width = image.naturalWidth; canvas.height = image.naturalHeight;

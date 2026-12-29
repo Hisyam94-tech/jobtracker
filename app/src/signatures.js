@@ -1,7 +1,7 @@
 // Signing screen for the service report. Pictures are kept with the order's other
 // private images; only their storage references are saved on the order.
 import {escapeHtml as e, modal, showError, submitForm} from './ui.js';
-import {reportPhoto} from './report-images.js';
+import {reportPhoto} from './report-images.js?v=2';
 
 export const SIGNATURES = Object.freeze({customer: "Customer's signature", stamp: "Customer's company stamp", technician: "Technician's signature"});
 
@@ -10,7 +10,7 @@ function toFile(dataUrl, name) {
     const type = head.slice(5, head.indexOf(';'));
     return new File([Uint8Array.from(atob(body), char => char.charCodeAt(0))], name, {type});
 }
-function signaturePad(canvas) {
+export function signaturePad(canvas) {
     const context = canvas.getContext('2d');
     context.lineWidth = 4; context.lineCap = 'round'; context.lineJoin = 'round'; context.strokeStyle = '#111';
     let last = null, drawn = false;
@@ -25,7 +25,8 @@ function signaturePad(canvas) {
     return {
         get drawn() { return drawn; },
         clear() { context.clearRect(0, 0, canvas.width, canvas.height); drawn = false; },
-        file: name => toFile(canvas.toDataURL('image/png'), name)
+        file: name => toFile(canvas.toDataURL('image/png'), name),
+        data: () => canvas.toDataURL('image/png')
     };
 }
 

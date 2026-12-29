@@ -1,7 +1,7 @@
-import {signaturesDialog} from './signatures.js';
+import {signaturesDialog, signaturePad} from './signatures.js?v=2';
 import {discountOf} from './charges.js';
-import {readLogo, reportPhoto} from './report-images.js';
-import {mountUserAdmin} from './user-admin.js?v=4';
+import {readLogo, readStamp, reportPhoto} from './report-images.js?v=2';
+import {mountUserAdmin} from './user-admin.js?v=5';
 import {customersHtml, mountCustomers, customerDialog} from './customers.js?v=3';
 import {attachRepairSuggestions, fillCustomer, showNewCustomer} from './repair-controls.js?v=2';
 import {RepairImages, mountRepairImages} from './repair-images.js?v=2';
@@ -11,12 +11,12 @@ import {mountPasskeys, passkeyMessage, passkeyDevice, offerPasskey, markPasskeyO
 import {Repository} from './data.js?v=6';
 import {avatarUrl, mountPicture, pictureField, removeAvatar} from './avatar.js';
 import {escapeHtml as e, money, icon, iconButton, field, modal, submitForm, showError, statusLabel} from './ui.js';
-import {TEMPLATES, openInvoice} from './invoice.js?v=4';
+import {TEMPLATES, openInvoice} from './invoice.js?v=5';
 import {logo, navigation, homeHtml, listHtml, rowsHtml, reportHtml, summarizeRevenue, reportResultHtml} from './workspace-view.js?v=5';
 
 const root = document.querySelector('#app');
 const state = {context: null, membership: null, view: 'home', rows: [], search: '', status: '', cursors: [null], page: 0, hasNext: false, generation: 0, controller: null};
-let auth, repository, uploadPicture, disposeCustomers, disposeUserAdmin, disposePasskeys;
+let auth, repository, uploadPicture, disposeCustomers, disposeUserAdmin, disposePasskeys, companyPad;
 const errorBox = '<p class="error" data-error role="alert" hidden></p>';
 const workspaceLoader = '<div class="workspace-loader" role="status" aria-label="Loading JobTracker"><img src="./src/assets/jobtracker.png" alt="" width="64" height="64"><span class="workspace-loader-spinner" aria-hidden="true"></span></div>';
 const brand = `${logo}<span>JobTracker</span>`;
@@ -145,6 +145,8 @@ function renderWorkspace() {
         disposePasskeys = mountPasskeys(root.querySelector('[data-passkeys]'), auth);
     }
     if (state.view === 'home') showHomePicture();
+    const canvas = root.querySelector('[data-company-pad]');
+    companyPad = canvas ? signaturePad(canvas) : null;
     const style = root.querySelector('[data-form=company] [name=template]');
     if (style) style.onchange = () => { root.querySelector('[data-report-settings]').hidden = style.value !== 'service_report_v1'; };
     root.querySelector('#company-select').onchange = event => selectCompany(event.target.value);
@@ -320,15 +322,19 @@ function orderDetail(record) {
 // Extra details printed on the service report.
 function reportSettings(current) {
     const details = current.report_details || {};
-    return `<div class="report-settings" data-report-settings ${current.invoice_template === 'service_report_v1' ? '' : 'hidden'}><h3>Service report details</h3><label class="field"><span>Logo</span><input type="file" name="logo_file" accept="image/png,image/jpeg,image/webp"></label>${details.logo ? `<img class="report-logo" src="${e(details.logo)}" alt="Current logo"><label class="checkbox"><input type="checkbox" name="remove_logo" value="1"> Remove logo</label>` : ''}${field('Registration number', 'registration_number', details.registration_number, {max: 60})}${field('Line under the company name', 'subtitle', details.subtitle, {max: 150})}<label class="field"><span>Remarks</span><textarea name="remarks" rows="3" maxlength="1000">${e(details.remarks)}</textarea></label>${field('Bank name', 'bank_name', details.bank_name, {max: 80})}${field('Account name', 'bank_account_name', details.bank_account_name, {max: 120})}${field('Account number', 'bank_account_number', details.bank_account_number, {max: 40})}</div>`;
+    const saved = (key, label) => details[key] ? `<div class="signed"><img src="${e(details[key])}" alt="${label}"><label class="checkbox"><input type="checkbox" name="remove_${key}" value="1"> Remove</label></div>` : '';
+    return `<div class="report-settings" data-report-settings ${current.invoice_template === 'service_report_v1' ? '' : 'hidden'}><h3>Service report details</h3><label class="field"><span>Logo</span><input type="file" name="logo_file" accept="image/png,image/jpeg,image/webp"></label>${details.logo ? `<img class="report-logo" src="${e(details.logo)}" alt="Current logo"><label class="checkbox"><input type="checkbox" name="remove_logo" value="1"> Remove logo</label>` : ''}${field('Registration number', 'registration_number', details.registration_number, {max: 60})}${field('Line under the company name', 'subtitle', details.subtitle, {max: 150})}<label class="field"><span>Remarks</span><textarea name="remarks" rows="3" maxlength="1000">${e(details.remarks)}</textarea></label>${field('Bank name', 'bank_name', details.bank_name, {max: 80})}${field('Account name', 'bank_account_name', details.bank_account_name, {max: 120})}${field('Account number', 'bank_account_number', details.bank_account_number, {max: 40})}<div class="signature-field"><h3>Our signature</h3><p class="muted small">Printed on every report unless the job has its own technician signature.</p>${saved('signature', 'Saved signature')}<canvas width="600" height="220" data-company-pad aria-label="Our signature drawing area"></canvas><button type="button" class="text-button" data-action="clear-company-pad">Clear</button></div><div class="signature-field"><h3>Company stamp</h3>${saved('stamp', 'Saved stamp')}<label class="field"><span>Photo of the stamp</span><input type="file" name="stamp_file" accept="image/png,image/jpeg,image/webp"></label></div></div>`;
 }
 async function reportDetails(form, current) {
     const before = current.report_details || {};
     const text = name => form.elements[name].value.trim();
-    const file = form.elements.logo_file.files[0];
+    const file = form.elements.logo_file.files[0], stamp = form.elements.stamp_file.files[0];
     return {registration_number: text('registration_number'), subtitle: text('subtitle'), remarks: text('remarks'),
         bank_name: text('bank_name'), bank_account_name: text('bank_account_name'), bank_account_number: text('bank_account_number'),
-        logo: file ? await readLogo(file) : form.elements.remove_logo?.checked ? '' : before.logo || ''};
+        logo: file ? await readLogo(file) : form.elements.remove_logo?.checked ? '' : before.logo || '',
+        // A new drawing or photo wins over "Remove".
+        signature: companyPad?.drawn ? companyPad.data() : form.elements.remove_signature?.checked ? '' : before.signature || '',
+        stamp: stamp ? await readStamp(stamp) : form.elements.remove_stamp?.checked ? '' : before.stamp || ''};
 }
 function settingsHtml() {
     const current = company();
@@ -633,6 +639,7 @@ root.addEventListener('click', async event => {
             case 'logout': button.disabled = true; await auth.signOut(); break;
             case 'retry-context': await loadContext(state.membership?.company_id); break;
             case 'select-company': selectCompany(button.dataset.company); break;
+            case 'clear-company-pad': companyPad?.clear(); break;
             case 'settings-tab': showSettingsTab(button.dataset.tab); break;
             case 'change-password': cancelWork(); state.rows = []; passwordSetup(); break;
             case 'navigate': {

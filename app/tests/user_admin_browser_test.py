@@ -60,18 +60,13 @@ def run():
                     expect(section).to_have_count(0)
                     assert not mock.company_pages and not mock.invites
                 else:
-                    expect(section.get_by_label('Company',exact=True)).to_be_enabled()
-                    expect(section.locator('[name=company_id] option')).to_have_count(26)
-                    expect(section.get_by_label('Company role',exact=True)).to_be_disabled()
-                    expect(section.get_by_label('Company role',exact=True)).to_have_value('owner')
-                    section.get_by_role('button',name='Next companies',exact=True).click()
-                    expect(section.locator('[name=company_id] option')).to_have_count(2)
-                    section.get_by_label('Company',exact=True).select_option(OTHER)
-                    expect(section.get_by_label('Company role',exact=True)).to_have_value('staff')
+                    # One person per company: there is nothing to choose.
+                    expect(section.get_by_label('Company',exact=True)).to_have_count(0)
+                    expect(section.get_by_label('Company role',exact=True)).to_have_count(0)
+                    assert not mock.company_pages
                     section.get_by_label('Full name',exact=True).fill('Nadia Hamid')
                     section.get_by_label('Username',exact=True).fill('Nadia.Hamid')
                     section.get_by_label('Email address',exact=True).fill('Nadia@example.test')
-                    section.get_by_label('Company role',exact=True).select_option('staff')
                     for width in [320,390,768,1440]:
                         page.set_viewport_size({'width':width,'height':844})
                         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1'),width
@@ -81,14 +76,13 @@ def run():
                     expect(section.get_by_label('Username',exact=True)).to_have_value('Nadia.Hamid')
                     assert len(mock.invites)==1
                     assert mock.invites[0]['username']=='nadia.hamid'
-                    assert mock.invites[0]['company_id']==OTHER and OTHER not in [m['company_id'] for m in mock.memberships]
+                    assert mock.invites[0]['company_id']=='00000000-0000-0000-0000-000000000000' and mock.invites[0]['role']=='staff'
                     assert 'password' not in mock.invites[0] and 'actor_id' not in mock.invites[0]
                     mock.invite_fails=False
                     section.get_by_role('button',name='Create user & send invitation',exact=True).click()
                     expect(section.locator('[data-notice]')).to_contain_text('Invitation sent')
                     assert mock.invites[0]['request_id']==mock.invites[1]['request_id']
                     expect(section.get_by_label('Username',exact=True)).to_have_value('')
-                    expect(section.get_by_label('Company role',exact=True)).to_have_value('owner')
                     section.get_by_label('Full name',exact=True).fill('Own Owner')
                     section.get_by_label('Username',exact=True).fill('own.owner')
                     section.get_by_label('Email address',exact=True).fill('own@example.test')
@@ -101,7 +95,7 @@ def run():
                 assert not errors,errors
                 context.close()
             browser.close()
-            print('PASS: company admin denied UI, admin company pagination, unrelated-company selection, normalized username, idempotent retry, four viewport sizes (mocked)')
+            print('PASS: company admin denied UI, one company per new user, normalized username, idempotent retry, four viewport sizes (mocked)')
     finally:server.shutdown()
 
 if __name__=='__main__':run()
