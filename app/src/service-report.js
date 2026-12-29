@@ -19,7 +19,7 @@ export function serviceReportHtml(order, company, {contact = null, photos = []} 
     if (discount) items.push({name: 'Discount', qty: 1, unit: -discount, cost: -discount});
     const rows = items.map((item, index) => `<tr><td class="num">${index + 1}</td><td>${e(item.name)}</td><td class="num">${e(item.qty)}</td><td class="money">${amount(item.unit)}</td><td class="money">${amount(item.cost)}</td></tr>`).join('');
     // The job runs from the received date to the completed date; one day is shown once.
-    const duration = [...new Set([day(order.date_received), day(order.end_date)].filter(Boolean))].join(' - ');
+    const duration = [...new Set([day(order.date_received), order.status === 'completed' ? day(order.end_date) : ''].filter(Boolean))].join(' - ');
     const bank = [details.bank_name, details.bank_account_name, details.bank_account_number].filter(Boolean);
     const shots = photos.filter(photo => !photo.src || /^data:image\/jpeg;base64,/.test(photo.src));
     // The company's saved signature and stamp.

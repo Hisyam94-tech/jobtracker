@@ -108,10 +108,12 @@ def run(browser_name='chromium'):
                 page.get_by_label('Order number',exact=True).fill('JT0002')
                 page.get_by_label('Issue description',exact=True).fill('Screen repair')
                 page.get_by_label('Date received',exact=True).fill('2026-10-24')
-                page.get_by_label('Date completed (optional)',exact=True).fill('2026-10-23')
+                expect(page.get_by_label('Date completed',exact=True)).to_be_disabled()
+                dialog.locator('.status-steps').get_by_text('Completed',exact=True).click()
+                page.get_by_label('Date completed',exact=True).fill('2026-10-23')
                 page.get_by_role('button',name='Create order',exact=True).click()
                 assert not mock.uploads and not mock.created
-                page.get_by_label('Date completed (optional)',exact=True).fill('2026-10-25')
+                page.get_by_label('Date completed',exact=True).fill('2026-10-25')
                 mock.fail_upload = True
                 page.get_by_role('button',name='Create order',exact=True).click()
                 expect(dialog.locator('[data-error]')).to_contain_text('Upload denied')
