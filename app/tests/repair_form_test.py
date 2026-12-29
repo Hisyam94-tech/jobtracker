@@ -61,7 +61,8 @@ def run(browser_name='chromium'):
                 page.get_by_label('Password',exact=True).fill('correct-password')
                 page.get_by_role('button',name='Sign in',exact=True).click()
                 page.get_by_role('button',name='Not now',exact=True).click()
-                page.locator('.mobile-tab-bar [data-action=new-order]').click()
+                page.locator('.mobile-tab-bar [data-action=add-menu]').click()
+                page.get_by_role('button',name='New order',exact=True).click()
                 dialog = page.locator('.repair-dialog')
                 expect(dialog).to_be_visible()
                 assert not mock.lookups
