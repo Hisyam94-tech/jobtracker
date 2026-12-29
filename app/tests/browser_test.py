@@ -251,7 +251,7 @@ def run():
         expect(page.get_by_label('Order number',exact=True)).to_have_value('JT0002')
         for label,value in [('Order number','JT0002'),('Customer name','Jamie'),('Device','Phone'),('Issue description','Repair port')]:
             page.get_by_label(label,exact=True).fill(value)
-        page.get_by_role('button',name='Add charge').click()
+        page.get_by_role('button',name='Add item').click()
         page.get_by_label('Description',exact=True).fill('Port repair')
         page.get_by_label('Cost (RM)',exact=True).fill('49.90')
         # A new name has to be added as a customer before the order is saved.
