@@ -10,7 +10,8 @@ function clock(value) {
     const hour = Number(match[1]);
     return `${String(hour % 12 || 12).padStart(2, '0')}:${match[2]}${hour < 12 ? 'AM' : 'PM'}`;
 }
-const pair = (label, value) => value ? `<div class="pair"><b>${label}:</b><span>${lines(value)}</span></div>` : '';
+// Every row is listed, so an empty one shows what is still to be filled in.
+const pair = (label, value) => `<div class="pair"><b>${label}:</b><span>${value ? lines(value) : ''}</span></div>`;
 
 export function serviceReportHtml(order, company, {customer = null, photos = []} = {}) {
     const details = company.report_details || {}, service = order.service || {};
@@ -32,19 +33,20 @@ export function serviceReportHtml(order, company, {customer = null, photos = []}
 *{box-sizing:border-box}body{margin:0;background:#d6d8db;padding:24px;font:12px/1.55 Arial,sans-serif;color:#111}.page{max-width:760px;margin:auto;background:#fff;padding:28px 32px;overflow-wrap:anywhere}
 .head{display:flex;justify-content:space-between;align-items:flex-end;gap:20px;margin-bottom:12px}.head img{max-width:260px;max-height:110px}.company{margin-left:auto;text-align:right}.number{font-size:13px}.number b{color:#c62828;font-size:17px}.registration{font-size:10px}h1{font-size:20px;margin:0;text-transform:uppercase}.subtitle{font-style:italic;color:#555;border-top:1px solid #ddd;margin:2px 0 6px}.company p{margin:2px 0}
 h2{background:#e0e1e3;text-align:center;font-size:12px;text-transform:uppercase;margin:14px -32px 12px;padding:5px}
-.details{display:grid;grid-template-columns:1fr 1fr;gap:8px 24px}.pair{display:grid;grid-template-columns:112px 1fr;gap:6px;margin-bottom:6px}.pair b{text-align:right}
+.details{display:grid;grid-template-columns:1fr 1fr;gap:8px 24px}.pair{display:grid;grid-template-columns:108px minmax(0,1fr);gap:6px;margin-bottom:6px}.pair b{text-align:left}
 table{width:100%;border-collapse:collapse}th,td{border:1px solid #777;padding:5px 8px;vertical-align:top}th{text-align:center}.num{text-align:center;width:44px}.money{text-align:right;white-space:nowrap;width:104px}.machine td{text-align:center}
 .box{border:1px solid #777;padding:10px 12px;margin-top:12px;min-height:90px}.box b{display:block;margin-bottom:8px}
 .grand-total{display:flex;justify-content:flex-end;gap:24px;font-weight:bold;font-size:13px;padding:7px 8px}
 .certify{max-width:260px;margin:10px 0 0}.signatures{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:40px;margin-top:14px}.ink{height:80px;display:flex;align-items:flex-end;gap:10px;border-bottom:1px solid #777;margin-bottom:4px}.ink img{min-width:0;max-height:76px;object-fit:contain}.ink .sign{max-width:65%}.ink .stamp{max-width:45%}
 .remarks{max-width:330px;border:1px solid #ddd;padding:10px 12px;margin-top:22px}.remarks p{margin:8px 0 0}
 .photos{display:grid;grid-template-columns:1fr 1fr;gap:12px}.photos figure{margin:0;border:1px solid #777;padding:8px;break-inside:avoid}.photos img{display:block;width:100%;height:210px;object-fit:contain;margin-bottom:6px}
-@media screen and (max-width:600px){body{padding:8px}.page{padding:16px 12px}h2{margin-left:-12px;margin-right:-12px}.head{flex-direction:column;align-items:stretch}.details{grid-template-columns:1fr}th,td{padding:4px}.money{width:auto}}
+@media screen and (max-width:600px){body{padding:8px}.page{padding:16px 12px}h2{margin-left:-12px;margin-right:-12px}.head{align-items:center;gap:10px}.head img{flex:none;max-width:36%;max-height:90px;object-fit:contain}.company{min-width:0}.company h1{font-size:16px}.company p,.number{font-size:11px}.number b{font-size:14px}.details{gap:8px 10px;font-size:11px}.pair{grid-template-columns:96px minmax(0,1fr);gap:4px}th,td{padding:4px}.money{width:auto}}
+@media screen and (max-width:440px){.details{grid-template-columns:1fr}}
 @media print{body{background:#fff;padding:0}.page{padding:12px}h2{margin-left:-12px;margin-right:-12px;-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 </style></head><body><main class="page">
 <header class="head">${logo ? `<img src="${logo}" alt="">` : ''}<div class="company"><div class="number">No. SR: <b>${e(order.order_number)}</b></div>${details.registration_number ? `<div class="registration">${e(details.registration_number)}</div>` : ''}<h1>${e(company.name)}</h1>${details.subtitle ? `<div class="subtitle">${e(details.subtitle)}</div>` : ''}${company.address ? `<p><b>Add:</b> ${lines(company.address)}</p>` : ''}<p>${company.phone ? `<b>Tel:</b> ${e(company.phone)} ` : ''}${company.email ? `<b>Email:</b> ${e(company.email)}` : ''}</p></div></header>
 <h2>Technical service report</h2>
-<div class="details"><div>${pair('Customer', order.customer_name)}${pair('Address', order.customer_address)}${pair('Tel', order.phone)}</div><div>${pair('Date', day(order.date_received))}${pair('Job duration', duration)}${pair('Contact person', customer?.contact_person)}${pair('Contact phone', customer?.contact_phone)}</div></div>
+<div class="details"><div>${pair('Customer Details', order.customer_name)}${pair('Address', order.customer_address)}${pair('Tel', order.phone)}</div><div>${pair('Date', day(order.date_received))}${pair('Job Duration', duration)}${pair('Contact Person', customer?.contact_person)}${pair('Contact Phone', customer?.contact_phone)}</div></div>
 <table class="machine" style="margin-top:10px"><thead><tr><th>Machine model</th><th>Serial no.</th><th>Warranty status</th><th>Purpose / request</th></tr></thead><tbody><tr><td>${e(order.device)}</td><td>${e(service.serial_number)}</td><td>${service.warranty === 'yes' ? 'YES' : 'NO'}</td><td>${lines(order.issue)}</td></tr></tbody></table>
 <div class="box"><b>Diagnostic / recommendation:</b>${lines(service.diagnostic)}</div>
 <h2>Movement of parts</h2>
