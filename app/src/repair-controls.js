@@ -29,6 +29,8 @@ export function attachRepairSuggestions(dialog, repository, company) {
                 form.elements.customer_name.value = row.customer_name;
                 form.elements.phone.value = row.phone;
                 form.elements.email.value = row.email || '';
+                form.elements.customer_id.value = row.id || '';
+                form.elements.customer_address.value = row.address || '';
             }
             stop(); close(); input.focus();
         }
@@ -56,6 +58,12 @@ export function attachRepairSuggestions(dialog, repository, company) {
                 }
             }, 300);
         }
+        // A different typed name is a different customer: drop the saved link and address.
+        if (name === 'customer_name') input.addEventListener('input', () => {
+            if (!form.elements.customer_id.value) return;
+            form.elements.customer_id.value = '';
+            form.elements.customer_address.value = '';
+        });
         input.addEventListener('input', search);
         input.addEventListener('focus', () => { if (panel.hidden) search(); });
         // Keep focus on the combobox, including when tapping a result on mobile.

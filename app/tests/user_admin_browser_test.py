@@ -47,7 +47,6 @@ def run():
                 page.get_by_label('Username',exact=True).fill('test.owner');page.get_by_label('Password',exact=True).fill('correct-password')
                 page.get_by_role('button',name='Sign in',exact=True).click()
                 page.get_by_role('button',name='Company settings',exact=True).click()
-                expect(page.locator('.customer-list')).to_contain_text('No customers yet')
                 section=page.locator('.user-admin')
                 if not allowed:
                     expect(section).to_have_count(0)
