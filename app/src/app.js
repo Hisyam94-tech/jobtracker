@@ -1,4 +1,4 @@
-import {mountUserAdmin} from './user-admin.js';
+import {mountUserAdmin} from './user-admin.js?v=2';
 import {customersHtml, mountCustomers} from './customers.js';
 import {attachRepairSuggestions} from './repair-controls.js';
 import {RepairImages, mountRepairImages} from './repair-images.js';
@@ -47,16 +47,25 @@ function forgot() {
 function passwordSetup() {
     authLayout(`<h1>Set your password</h1><form data-form="set-password">${errorBox}<fieldset>${field('New password', 'password', '', {type: 'password', required: true, autocomplete: 'new-password'})}${field('Confirm password', 'confirmation', '', {type: 'password', required: true, autocomplete: 'new-password'})}<button class="primary full" type="submit">Save password</button></fieldset></form><button class="text-button back-link" data-action="logout">Sign out</button>`);
 }
-const needsSetup = () => !state.context?.profile?.setup_completed_at;
+// The details screen keeps returning until every field is filled in. Staff
+// cannot edit the company, so they are only asked for their own details.
+const needsSetup = () => {
+    const profile = state.context?.profile;
+    if (!profile?.setup_completed_at || !profile.display_name || !profile.phone) return true;
+    return canAdmin() && !(company().phone && company().email && company().address);
+};
+function requireFilled(values, names) {
+    if (names.some(name => !values[name]?.trim())) throw new Error('Fill in every field.');
+}
 function contactFields(current = {}) {
-    return `${field('Business phone (optional)', 'business_phone', current.phone, {type: 'tel', max: 40, autocomplete: 'off'})}${field('Business email (optional)', 'business_email', current.email, {type: 'email', max: 254, autocomplete: 'off'})}<label class="field"><span>Business address (optional)</span><textarea name="business_address" rows="3" maxlength="1000">${e(current.address)}</textarea></label>`;
+    return `${field('Business phone', 'business_phone', current.phone, {required: true, type: 'tel', max: 40, autocomplete: 'off'})}${field('Business email', 'business_email', current.email, {required: true, type: 'email', max: 254, autocomplete: 'off'})}<label class="field"><span>Business address</span><textarea name="business_address" rows="3" maxlength="1000" required>${e(current.address)}</textarea></label>`;
 }
 const contactValues = values => ({phone: values.business_phone.trim(), email: values.business_email.trim(), address: values.business_address.trim()});
 function profileFields() {
     const profile = state.context.profile;
-    return `${field('Your name', 'name', profile?.display_name || '', {required: true, max: 100, autocomplete: 'name'})}${field('Your phone (optional)', 'phone', profile?.phone || '', {type: 'tel', max: 40, autocomplete: 'tel'})}`;
+    return `${field('Your name', 'name', profile?.display_name || '', {required: true, max: 100, autocomplete: 'name'})}${field('Your phone', 'phone', profile?.phone || '', {required: true, type: 'tel', max: 40, autocomplete: 'tel'})}`;
 }
-// Shown once to each user who already belongs to a company.
+// Shown to members whose details are incomplete.
 function welcome() {
     authLayout(`<h1>Check your details</h1><form data-form="welcome">${errorBox}<fieldset>${profileFields()}${canAdmin() ? `<h2 class="setup-heading">${e(company().name)}</h2><p class="muted small">These appear on your invoices.</p>${contactFields(company())}` : ''}<button class="primary full" type="submit">Save and continue</button></fieldset></form><button class="text-button back-link" data-action="logout">Sign out</button>`);
 }
@@ -170,7 +179,7 @@ function reportRangeDialog() {
 function editProfile() {
     const generation = state.generation;
     const profile = state.context.profile;
-    const dialog = modal('Edit profile',`<form>${errorBox}<fieldset>${field('Your name','display_name',profile?.display_name,{required:true,max:100,autocomplete:'name'})}${field('Phone (optional)','phone',profile?.phone,{type:'tel',max:40,autocomplete:'tel'})}<button class="primary" type="submit">Save profile</button></fieldset></form>`);
+    const dialog = modal('Edit profile',`<form>${errorBox}<fieldset>${field('Your name','display_name',profile?.display_name,{required:true,max:100,autocomplete:'name'})}${field('Phone','phone',profile?.phone,{required:true,type:'tel',max:40,autocomplete:'tel'})}<button class="primary" type="submit">Save profile</button></fieldset></form>`);
     const form = dialog.querySelector('form');
     form.onsubmit = event => { event.preventDefault(); submitForm(form, async () => {
         const name = form.elements.display_name.value.trim();
@@ -365,6 +374,7 @@ root.addEventListener('submit', event => {
                 await auth.setPassword(values.password); form.reset(); await loadContext(); break;
             }
             case 'setup': {
+                requireFilled(values, ['name', 'phone', 'company', 'business_phone', 'business_email', 'business_address']);
                 const id = await repository.createCompany(values.company.trim(), values.name.trim(), values.template);
                 // The company now exists. If saving the details fails, the
                 // first-login screen asks for them again.
@@ -378,6 +388,7 @@ root.addEventListener('submit', event => {
             }
             case 'welcome': {
                 const id = company().id;
+                requireFilled(values, ['name', 'phone', ...(canAdmin() ? ['business_phone', 'business_email', 'business_address'] : [])]);
                 if (canAdmin()) await repository.updateCompanyContact(id, contactValues(values));
                 await repository.completeSetup(values.name.trim(), values.phone.trim());
                 await loadContext(id);

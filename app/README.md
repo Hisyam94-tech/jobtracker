@@ -61,6 +61,10 @@ Passkeys are tied to the Relying Party ID. Moving the app to another domain mean
 
 Run `database/011_first_login_setup.sql` once before publishing this version. Each user then confirms their name and phone on first login. Owners and admins also enter the business phone, email and address, which print on invoices and can be changed later under **Company**.
 
+The details screen keeps returning until every field is filled in.
+
+Run `database/012_own_company_invites.sql` to let the admin invite users who create their own company, with separate orders, parts and customers.
+
 ## Scope and operational limits
 
 Existing-user role/removal management, automatic order numbering, stock-consumption transactions, long-range revenue aggregation and immutable issued-invoice history are not implemented in this version. Invoices currently include customer, order and charge details, not photos or business addresses/tax fields that have not been designed.

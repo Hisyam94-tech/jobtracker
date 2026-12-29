@@ -54,6 +54,7 @@ def run():
                 else:
                     expect(section.get_by_label('Company',exact=True)).to_be_enabled()
                     expect(section.locator('[name=company_id] option')).to_have_count(26)
+                    expect(section.get_by_label('Company role',exact=True)).to_be_disabled()
                     section.get_by_role('button',name='Next companies',exact=True).click()
                     expect(section.locator('[name=company_id] option')).to_have_count(2)
                     section.get_by_label('Company',exact=True).select_option(OTHER)
@@ -77,6 +78,13 @@ def run():
                     expect(section.locator('[data-notice]')).to_contain_text('Invitation sent')
                     assert mock.invites[0]['request_id']==mock.invites[1]['request_id']
                     expect(section.get_by_label('Username',exact=True)).to_have_value('')
+                    section.get_by_label('Full name',exact=True).fill('Own Owner')
+                    section.get_by_label('Username',exact=True).fill('own.owner')
+                    section.get_by_label('Email address',exact=True).fill('own@example.test')
+                    section.get_by_role('button',name='Create user & send invitation',exact=True).click()
+                    expect(section.locator('[data-notice]')).to_contain_text('own.owner')
+                    assert mock.invites[-1]['company_id']=='00000000-0000-0000-0000-000000000000'
+                    assert mock.invites[-1]['role']=='staff'
                     section.scroll_into_view_if_needed()
                     page.screenshot(path=str(Path(__file__).parent/'user-admin-mobile.png'),full_page=True)
                 assert not errors,errors
