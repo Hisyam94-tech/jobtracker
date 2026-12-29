@@ -43,9 +43,23 @@ On phones, native PDF sharing requires HTTPS and file-sharing support. The Print
 - Order component/charge editing and progress notes as JSONB arrays. Invoice totals use charge amounts to two decimals; estimated cost is separate.
 - Two explicitly selected invoice styles: `circuitcare_v1` (classic blue) and `modern_v1` (modern teal). The invoice reads the order's company settings and opens on the same page with Share PDF, Print and Close icons.
 
+## Passkeys (Face ID, fingerprint, Windows Hello)
+
+Passkeys are offered on phones and tablets only; computers use username and password. Users sign in with their password once, then add a passkey under **Company > Passkeys** on each device. Password login keeps working.
+
+Supabase marks passkeys experimental and may change the API. The app calls the same `/auth/v1/passkeys` routes as `supabase-js`.
+
+Enable them in Supabase under **Authentication > Passkeys**:
+
+- Relying Party Display Name: `JobTracker`
+- Relying Party ID: `hisyam94-tech.github.io`
+- Relying Party Origins: `https://hisyam94-tech.github.io`
+
+Passkeys are tied to the Relying Party ID. Moving the app to another domain means every device has to add its passkey again. Local test addresses such as `127.0.0.1` cannot use these settings.
+
 ## Scope and operational limits
 
-Passkeys/Face ID, existing-user role/removal management, automatic order numbering, stock-consumption transactions, long-range revenue aggregation and immutable issued-invoice history are not implemented in this version. Invoices currently include customer, order and charge details, not photos or business addresses/tax fields that have not been designed.
+Existing-user role/removal management, automatic order numbering, stock-consumption transactions, long-range revenue aggregation and immutable issued-invoice history are not implemented in this version. Invoices currently include customer, order and charge details, not photos or business addresses/tax fields that have not been designed.
 
 Inventory quantity edits are explicit stock adjustments; adding an invoice charge does not consume stock. Array updates use the record timestamp to detect conflicts, but notes are not a tamper-proof audit log. Company settings changes affect subsequently rendered invoice previews. Keep issued invoices separately until invoice history is implemented.
 

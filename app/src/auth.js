@@ -1,4 +1,6 @@
 // Supabase Auth HTTP API. Credentials never enter application tables.
+import {createCredential, getCredential} from './passkeys.js';
+
 export class ApiError extends Error {
     constructor(message, status, code) { super(message); this.status = status; this.code = code; }
 }
@@ -40,7 +42,7 @@ export class Auth {
                 try { value = JSON.parse(text); }
                 catch { throw new ApiError('The server returned an unexpected response.', response.status); }
             }
-            if (!response.ok) throw new ApiError(value?.msg || value?.message || value?.error_description || 'The request could not be completed.', response.status, value?.code || value?.error_code);
+            if (!response.ok) throw new ApiError(value?.msg || value?.message || value?.error_description || 'The request could not be completed.', response.status, value?.error_code || value?.code);
             if (returnCount) {
                 const count = response.headers.get('Content-Range')?.split('/')[1];
                 if (!count || !/^\d+$/.test(count)) throw new ApiError('The server did not return a record count.', response.status);
@@ -79,6 +81,32 @@ export class Auth {
         const value = await this.request('/functions/v1/jobtracker-login', {method: 'POST', body: {username, password}});
         if (epoch !== this.epoch) throw new ApiError('The session changed. Please sign in again.', 401);
         return this.save(value);
+    }
+    // Passkey routes mirror supabase-js, where Supabase still marks them experimental.
+    async signInWithPasskey() {
+        const epoch = ++this.epoch;
+        const {challenge_id, options} = await this.request('/auth/v1/passkeys/authentication/options', {method: 'POST', body: {gotrue_meta_security: {}}});
+        const credential = await getCredential(options);
+        const value = await this.request('/auth/v1/passkeys/authentication/verify', {method: 'POST', body: {challenge_id, credential}});
+        if (epoch !== this.epoch) throw new ApiError('The session changed. Please sign in again.', 401);
+        return this.save(value);
+    }
+    async registerPasskey(name) {
+        const epoch = this.epoch;
+        const {challenge_id, options} = await this.request('/auth/v1/passkeys/registration/options', {method: 'POST', token: await this.token(), body: {}});
+        const credential = await createCredential(options);
+        if (epoch !== this.epoch) throw new ApiError('The session changed. Please sign in again.', 401);
+        const passkey = await this.request('/auth/v1/passkeys/registration/verify', {method: 'POST', token: await this.token(), body: {challenge_id, credential}});
+        // The label only helps tell devices apart; the passkey works without it.
+        if (passkey?.id) await this.request('/auth/v1/passkeys/' + encodeURIComponent(passkey.id), {method: 'PATCH', token: await this.token(), body: {friendly_name: name}}).catch(() => {});
+    }
+    async listPasskeys() {
+        const value = await this.request('/auth/v1/passkeys', {token: await this.token()});
+        if (!Array.isArray(value)) throw new ApiError('The server returned an unexpected response.', 200);
+        return value;
+    }
+    async removePasskey(id) {
+        await this.request('/auth/v1/passkeys/' + encodeURIComponent(id), {method: 'DELETE', token: await this.token()});
     }
     async restore() {
         const hash = new URLSearchParams(location.hash.slice(1));
