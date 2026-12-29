@@ -38,6 +38,9 @@ class MockSupabase:
         self.part = {'id': '40000000-0000-4000-8000-000000000001', 'company_id': COMPANY, 'part_number': 'PART01', 'part_name': 'Screen', 'description': 'Replacement', 'quantity': 3, 'min_quantity': 5, 'unit_price': 80, 'supplier': '', 'location': 'A1', 'category': 'Screens', 'created_at': STAMP, 'updated_at': STAMP}
         self.created = []
         self.setup_done = STAMP
+        self.phone = '0100000000'
+        for company in self.companies.values():
+            company.update({'phone':'0300000000', 'email':'shop@example.test', 'address':'2 Sample Street'})
     def session(self):
         return {'access_token': 'test-access', 'refresh_token': 'test-refresh', 'expires_in': 3600, 'user': self.user}
     def route(self, route):
@@ -84,10 +87,11 @@ class MockSupabase:
             assert query['user_id'] == 'eq.' + USER
             return reply(self.memberships)
         if path == '/rest/v1/jobtracker_profiles':
-            return reply([{'user_id':USER, 'display_name':body['display_name'] if body else 'Test Owner', 'phone':'', 'setup_completed_at':self.setup_done, 'updated_at':STAMP}])
+            return reply([{'user_id':USER, 'display_name':body['display_name'] if body else 'Test Owner', 'phone':self.phone, 'setup_completed_at':self.setup_done, 'updated_at':STAMP}])
         if path == '/rest/v1/rpc/jobtracker_complete_setup':
             assert set(body) == {'full_name','contact_phone'}
             self.setup_done = STAMP
+            self.phone = body['contact_phone']
             return reply(None)
         if path == '/rest/v1/rpc/jobtracker_update_company_contact':
             self.companies[body['target_company_id']].update({key: body['contact_'+key] for key in ['phone','email','address']})
@@ -254,6 +258,8 @@ def run():
         page.get_by_label('Your name').fill('Business Owner')
         page.get_by_label('Company name',exact=True).fill('New Repair Company')
         page.get_by_label('Invoice style').select_option('modern_v1')
+        for label,value in [('Your phone','0111111111'),('Business phone','0322222222'),('Business email','new@example.test'),('Business address','3 New Road')]:
+            page.get_by_label(label).fill(value)
         page.get_by_role('button',name='Create company').click()
         expect(page.get_by_role('heading',name='Overview',exact=True)).to_be_visible()
         assert mock.companies[COMPANY]['name']=='New Repair Company'
@@ -263,13 +269,19 @@ def run():
 
         page,mock=page_for()
         mock.setup_done = None
+        mock.phone = ''
+        mock.companies[COMPANY].update({'phone':None, 'email':None, 'address':None})
         page.get_by_label('Username', exact=True).fill('test.owner')
         page.get_by_label('Password',exact=True).fill('correct-password')
         page.get_by_role('button',name='Sign in',exact=True).click()
         expect(page.get_by_role('heading',name='Check your details')).to_be_visible()
-        page.get_by_label('Your phone (optional)').fill('0111111111')
-        page.get_by_label('Business phone (optional)').fill('0322222222')
-        page.get_by_label('Business address (optional)').fill('1 Test Road')
+        page.get_by_label('Your phone').fill('0111111111')
+        page.get_by_label('Business phone').fill('0322222222')
+        page.get_by_label('Business address').fill('1 Test Road')
+        page.get_by_role('button',name='Save and continue').click()
+        # Business email is still empty, so the screen stays.
+        expect(page.get_by_role('heading',name='Check your details')).to_be_visible()
+        page.get_by_label('Business email').fill('shop@example.test')
         page.get_by_role('button',name='Save and continue').click()
         expect(page.get_by_role('heading',name='Overview')).to_be_visible()
         page.reload()
