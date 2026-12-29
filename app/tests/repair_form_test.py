@@ -29,7 +29,7 @@ class RepairMock(MockSupabase):
                 assert body['target_company_id'] == COMPANY
                 assert len(body['search_text']) >= 2
                 self.lookups.append(body)
-                route.fulfill(content_type='application/json', headers=headers, body=json.dumps([self.order]))
+                route.fulfill(content_type='application/json', headers=headers, body=json.dumps([{**self.order, 'id': '50000000-0000-4000-8000-000000000009', 'address': ''}]))
                 return
             if path.startswith('/storage/v1/object/'):
                 assert request.headers['authorization'] == 'Bearer test-access'
@@ -73,12 +73,10 @@ def run(browser_name='chromium'):
                 assert len(mock.lookups)==1
                 page.get_by_role('option',name='Alex Tan').tap()
                 expect(customer).to_have_value('Alex Tan')
-                expect(page.get_by_label('Phone',exact=True)).to_have_value('0123456789')
-                expect(page.get_by_label('Email (optional)',exact=True)).to_have_value('alex@example.test')
-                phone = page.get_by_label('Phone',exact=True)
-                phone.fill('012'); expect(page.locator('#repair-suggestions-phone [role=option]')).to_be_visible()
-                phone.press('ArrowDown'); phone.press('Enter')
-                expect(phone).to_have_value('0123456789')
+                expect(dialog.locator('[name=phone]')).to_have_value('0123456789')
+                expect(dialog.locator('[name=email]')).to_have_value('alex@example.test')
+                expect(page.get_by_label('Phone',exact=True)).to_have_count(0)
+                expect(page.get_by_label('Email (optional)',exact=True)).to_have_count(0)
                 device = page.get_by_label('Device',exact=True)
                 device.fill('Lap'); expect(page.get_by_role('option',name='Laptop')).to_be_visible()
                 page.get_by_role('option',name='Laptop').tap()

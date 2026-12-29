@@ -2,6 +2,30 @@ import {escapeHtml as e, field, icon, modal, showError, submitForm} from './ui.j
 
 export const customersHtml = () => `<section class="customer-settings" aria-labelledby="customers-heading"><div class="customer-heading"><div><h3 id="customers-heading">Customers</h3></div><button type="button" class="primary" data-customer-action="add">${icon('plus')}Add customer</button></div><form class="customer-search"><label class="field"><span>Search by</span><select name="search_field" aria-label="Search by"><option value="customer_name">Name</option><option value="phone">Phone</option><option value="email">Email</option></select></label><label class="field"><span>Search customers</span><input name="search_text" maxlength="100" placeholder="Starts with..." type="search"></label><button class="secondary" type="submit">Search</button></form><p class="error" data-error role="alert" hidden></p><p class="notice" data-customer-notice role="status" hidden></p><div class="customer-list" aria-live="polite"></div><div class="customer-pagination"><span data-customer-page></span><div><button type="button" class="secondary" data-customer-action="previous" disabled>Previous</button><button type="button" class="secondary" data-customer-action="next" disabled>Next</button></div></div></section>`;
 
+// Also used by the repair order form when the customer is not saved yet.
+export function customerDialog(repository, company, {record = null, name = '', onSaved}) {
+    const row = record || {customer_name: name};
+    const dialog = modal(record ? 'Edit customer' : 'Add customer', `<form><p class="error" data-error role="alert" hidden></p><fieldset><div class="form-grid">${field('Customer name', 'customer_name', row.customer_name, {required:true,max:100,autocomplete:'name'})}${field('Phone number', 'phone', row.phone, {required:true,max:40,type:'tel',autocomplete:'tel'})}${field('Email (optional)', 'email', row.email, {max:254,type:'email',autocomplete:'email',wide:true})}<label class="field wide"><span>Address (optional)</span><textarea aria-label="Address (optional)" name="address" rows="3" maxlength="1000" autocomplete="street-address">${e(row.address)}</textarea></label></div><div class="dialog-footer"><button class="secondary" type="button" data-customer-cancel>Cancel</button><button class="primary" type="submit">${record ? 'Save customer' : 'Add customer'}</button></div></fieldset></form>`);
+    dialog.classList.add('customer-dialog');
+    const saving = new AbortController();
+    dialog.addEventListener('close', () => { saving.abort(); }, {once:true});
+    dialog.querySelector('[data-customer-cancel]').onclick = () => dialog.close();
+    const form = dialog.querySelector('form');
+    form.onsubmit = event => {
+        event.preventDefault();
+        const values = Object.fromEntries(new FormData(form));
+        submitForm(form, async () => {
+            const payload = {customer_name:values.customer_name.trim(), phone:values.phone.trim(), email:values.email.trim() || null, address:values.address.trim() || null};
+            if (!payload.customer_name || !payload.phone) throw new Error('Enter a customer name and phone number.');
+            const saved = await repository.saveCustomer(company, payload, record, saving.signal);
+            if (!dialog.open) return;
+            dialog.close();
+            await onSaved(saved);
+        });
+    };
+    return dialog;
+}
+
 export function mountCustomers(container, repository, company) {
     let disposed = false, version = 0, controller, editDialog;
     let page = 0, cursors = [null], rows = [], hasNext = false, search = '', searchField = 'customer_name';
@@ -31,28 +55,14 @@ export function mountCustomers(container, repository, company) {
     }
     function edit(record = null) {
         if (disposed || editDialog?.open) return;
-        const row = record || {};
-        const dialog = modal(record ? 'Edit customer' : 'Add customer', `<form><p class="error" data-error role="alert" hidden></p><fieldset><div class="form-grid">${field('Customer name', 'customer_name', row.customer_name, {required:true,max:100,autocomplete:'name'})}${field('Phone number', 'phone', row.phone, {required:true,max:40,type:'tel',autocomplete:'tel'})}${field('Email (optional)', 'email', row.email, {max:254,type:'email',autocomplete:'email',wide:true})}<label class="field wide"><span>Address (optional)</span><textarea aria-label="Address (optional)" name="address" rows="3" maxlength="1000" autocomplete="street-address">${e(row.address)}</textarea></label></div><div class="dialog-footer"><button class="secondary" type="button" data-customer-cancel>Cancel</button><button class="primary" type="submit">${record ? 'Save customer' : 'Add customer'}</button></div></fieldset></form>`);
-        editDialog = dialog; dialog.classList.add('customer-dialog');
-        const saving = new AbortController();
-        dialog.addEventListener('close', () => { saving.abort(); if (editDialog === dialog) editDialog = null; }, {once:true});
-        dialog.querySelector('[data-customer-cancel]').onclick = () => dialog.close();
-        const form = dialog.querySelector('form');
-        form.onsubmit = event => {
-            event.preventDefault();
-            const values = Object.fromEntries(new FormData(form));
-            submitForm(form, async () => {
-                if (disposed) throw new Error('The workspace changed. Reopen this form.');
-                const payload = {customer_name:values.customer_name.trim(), phone:values.phone.trim(), email:values.email.trim() || null, address:values.address.trim() || null};
-                if (!payload.customer_name || !payload.phone) throw new Error('Enter a customer name and phone number.');
-                await repository.saveCustomer(company, payload, record, saving.signal);
-                if (disposed || !dialog.open) return;
-                dialog.close(); page = 0; cursors = [null];
-                search = ''; container.querySelector('[name=search_text]').value = '';
-                notice.textContent = record ? 'Customer updated.' : 'Customer added.'; notice.hidden = false;
-                await load();
-            });
-        };
+        const dialog = customerDialog(repository, company, {record, onSaved: async () => {
+            page = 0; cursors = [null];
+            search = ''; container.querySelector('[name=search_text]').value = '';
+            notice.textContent = record ? 'Customer updated.' : 'Customer added.'; notice.hidden = false;
+            await load();
+        }});
+        editDialog = dialog;
+        dialog.addEventListener('close', () => { if (editDialog === dialog) editDialog = null; }, {once:true});
     }
     container.querySelector('.customer-search').onsubmit = event => {
         event.preventDefault();
