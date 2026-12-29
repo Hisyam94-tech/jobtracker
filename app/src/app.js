@@ -11,7 +11,7 @@ import {mountPasskeys, passkeyMessage, passkeyDevice, offerPasskey, markPasskeyO
 import {Repository} from './data.js?v=9';
 import {avatarUrl, mountPicture, pictureField, removeAvatar} from './avatar.js';
 import {escapeHtml as e, money, icon, iconButton, field, modal, submitForm, showError, statusLabel} from './ui.js';
-import {TEMPLATES, openInvoice} from './invoice.js?v=9';
+import {TEMPLATES, openInvoice} from './invoice.js?v=10';
 import {logo, navigation, homeHtml, listHtml, rowsHtml, reportHtml, summarizeRevenue, reportResultHtml} from './workspace-view.js?v=8';
 
 const root = document.querySelector('#app');
@@ -433,13 +433,13 @@ async function requireCustomer(form, companyId, record) {
     throw new Error(`"${name}" isn't a saved customer yet. Add them first.`);
 }
 function serviceFields(service) {
-    return `${field('Serial no. (optional)', 'serial_number', service.serial_number, {max: 60})}<label class="field"><span>Under warranty</span><select name="warranty"><option value="no">No</option><option value="yes" ${service.warranty === 'yes' ? 'selected' : ''}>Yes</option></select></label>${field('Job start (optional)', 'job_start', service.job_start, {type: 'time'})}${field('Job end (optional)', 'job_end', service.job_end, {type: 'time'})}<label class="field wide"><span>Diagnostic / recommendation</span><textarea name="diagnostic" rows="5" maxlength="4000">${e(service.diagnostic)}</textarea></label>${field('Discount (RM)', 'discount', service.discount ?? '', {type: 'number', min: 0, max: 99999999.99, step: '0.01'})}`;
+    return `${field('Serial no. (optional)', 'serial_number', service.serial_number, {max: 60})}<label class="field"><span>Under warranty</span><select name="warranty"><option value="no">No</option><option value="yes" ${service.warranty === 'yes' ? 'selected' : ''}>Yes</option></select></label><label class="field wide"><span>Diagnostic / recommendation</span><textarea name="diagnostic" rows="5" maxlength="4000">${e(service.diagnostic)}</textarea></label>${field('Discount (RM)', 'discount', service.discount ?? '', {type: 'number', min: 0, max: 99999999.99, step: '0.01'})}`;
 }
 function serviceValues(values, record) {
     const profile = state.context.profile || {};
     const before = record?.service || {};
     return {...before,
-        serial_number: values.serial_number.trim(), warranty: values.warranty, job_start: values.job_start, job_end: values.job_end,
+        serial_number: values.serial_number.trim(), warranty: values.warranty,
         diagnostic: values.diagnostic.trim(), discount: Number(values.discount || 0),
         // Whoever first fills in the report is the technician on it.
         technician_name: before.technician_name || profile.display_name || '', technician_phone: before.technician_phone || profile.phone || ''};

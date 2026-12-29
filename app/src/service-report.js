@@ -4,12 +4,6 @@ import {discountOf, orderTotal} from './charges.js';
 const amount = value => Number(value).toFixed(2);
 const lines = value => e(value).replace(/\n/g, '<br>');
 const day = value => value ? new Date(value + 'T00:00:00').toLocaleDateString('en-GB', {day: '2-digit', month: 'short', year: 'numeric'}) : '';
-function clock(value) {
-    const match = /^(\d{2}):(\d{2})/.exec(value || '');
-    if (!match) return '';
-    const hour = Number(match[1]);
-    return `${String(hour % 12 || 12).padStart(2, '0')}:${match[2]}${hour < 12 ? 'AM' : 'PM'}`;
-}
 // Every row is listed, so an empty one shows what is still to be filled in.
 const pair = (label, value) => `<div class="pair"><b>${label}:</b><span>${value ? lines(value) : ''}</span></div>`;
 
@@ -24,7 +18,8 @@ export function serviceReportHtml(order, company, {contact = null, photos = []} 
     const discount = discountOf(order);
     if (discount) items.push({name: 'Discount', qty: 1, unit: -discount, cost: -discount});
     const rows = items.map((item, index) => `<tr><td class="num">${index + 1}</td><td>${e(item.name)}</td><td class="num">${e(item.qty)}</td><td class="money">${amount(item.unit)}</td><td class="money">${amount(item.cost)}</td></tr>`).join('');
-    const duration = [clock(service.job_start), clock(service.job_end)].filter(Boolean).join(' - ');
+    // The job runs from the received date to the completed date; one day is shown once.
+    const duration = [...new Set([day(order.date_received), day(order.end_date)].filter(Boolean))].join(' - ');
     const bank = [details.bank_name, details.bank_account_name, details.bank_account_number].filter(Boolean);
     const shots = photos.filter(photo => !photo.src || /^data:image\/jpeg;base64,/.test(photo.src));
     // The company's saved signature and stamp.

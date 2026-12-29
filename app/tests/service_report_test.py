@@ -19,9 +19,9 @@ class ReportMock(MockSupabase):
         self.companies[COMPANY]['invoice_template'] = 'service_report_v1'
         self.reports = []
         self.customers = [{'id': CUSTOMER, 'company_id': COMPANY, 'customer_name': 'Alex Tan', 'phone': '0123456789', 'email': None, 'address': '9 Sample Road'}]
-        self.order.update({'customer_id': CUSTOMER, 'customer_address': '9 Sample Road',
+        self.order.update({'customer_id': CUSTOMER, 'customer_address': '9 Sample Road', 'date_received': '2026-10-21', 'end_date': '2026-10-22',
                            'images': [{'path': f'{COMPANY}/{USER}/{"a" * 32}.png', 'name': 'a.png', 'type': 'image/png', 'size': 68, 'caption': 'Print before'}],
-                           'service': {'serial_number': 'SN-1', 'warranty': 'yes', 'job_start': '14:00', 'job_end': '18:00', 'diagnostic': '1. Check\n2. Fixed',
+                           'service': {'serial_number': 'SN-1', 'warranty': 'yes', 'diagnostic': '1. Check\n2. Fixed',
                                        'discount': 20, 'technician_name': 'Tech One', 'technician_phone': '0111'},
                            'components_changed': [{'name': 'Cap', 'qty': 3, 'unit_price': 10, 'cost': 30}]})
 
@@ -95,7 +95,7 @@ def run():
             page.locator('.row-menu:visible').first.click()
             page.locator('dialog').get_by_role('button', name='View invoice', exact=True).click()
             report = page.frame_locator('iframe[title="Repair invoice"]')
-            for text in ['Technical service report', 'No. SR: JT0001', 'Cash terms only.', 'Test Bank', 'Contact Person:', 'Test Owner', '02:00PM - 06:00PM',
+            for text in ['Technical service report', 'No. SR: JT0001', 'Cash terms only.', 'Test Bank', 'Contact Person:', 'Test Owner', '21 Oct 2026 - 22 Oct 2026',
                          'SN-1', 'YES', 'Discount', 'Tech One', 'Print before']:
                 expect(report.locator('body')).to_contain_text(text, ignore_case=True)
             expect(report.locator('.grand-total')).to_contain_text('RM 10.00')
