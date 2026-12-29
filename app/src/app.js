@@ -67,7 +67,7 @@ function profileFields() {
 }
 // Shown to members whose details are incomplete.
 function welcome() {
-    authLayout(`<h1>Check your details</h1><form data-form="welcome">${errorBox}<fieldset>${profileFields()}${canAdmin() ? `<h2 class="setup-heading">${e(company().name)}</h2><p class="muted small">These appear on your invoices.</p>${contactFields(company())}` : ''}<button class="primary full" type="submit">Save and continue</button></fieldset></form><button class="text-button back-link" data-action="logout">Sign out</button>`);
+    authLayout(`<h1>Check your details</h1><form data-form="welcome">${errorBox}<fieldset>${profileFields()}${canAdmin() ? `<h2 class="setup-heading">Business details</h2><p class="muted small">These appear on your invoices.</p>${field('Company name', 'company', company().name, {required: true, max: 150, autocomplete: 'organization'})}${contactFields(company())}` : ''}<button class="primary full" type="submit">Save and continue</button></fieldset></form><button class="text-button back-link" data-action="logout">Sign out</button>`);
 }
 function setup() {
     authLayout(`<h1>Set up your company</h1><p class="muted intro">You will be the owner of this company.</p><form data-form="setup">${errorBox}<fieldset>${profileFields()}${field('Company name', 'company', '', {required: true, max: 150, autocomplete: 'organization'})}<label class="field"><span>Invoice style</span><select name="template" required><option value="">Choose an invoice style</option>${templateOptions('')}</select></label>${contactFields()}<button class="primary full" type="submit">Create company ${icon('arrow')}</button></fieldset></form><p class="access-note">Joining an existing team? Ask its administrator to assign your account before continuing.</p><button class="text-button" data-action="logout">Sign out</button>`);
@@ -388,8 +388,15 @@ root.addEventListener('submit', event => {
             }
             case 'welcome': {
                 const id = company().id;
-                requireFilled(values, ['name', 'phone', ...(canAdmin() ? ['business_phone', 'business_email', 'business_address'] : [])]);
-                if (canAdmin()) await repository.updateCompanyContact(id, contactValues(values));
+                requireFilled(values, ['name', 'phone', ...(canAdmin() ? ['company', 'business_phone', 'business_email', 'business_address'] : [])]);
+                if (canAdmin()) {
+                    if (values.company.trim() !== company().name) {
+                        await repository.updateCompany(company(), values.company.trim(), company().invoice_template);
+                        // Keeps a retry from failing on the old version stamp.
+                        state.membership.company = await repository.company(id);
+                    }
+                    await repository.updateCompanyContact(id, contactValues(values));
+                }
                 await repository.completeSetup(values.name.trim(), values.phone.trim());
                 await loadContext(id);
                 if (state.membership && !needsSetup()) offerPasskey(auth);
