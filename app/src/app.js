@@ -4,7 +4,7 @@ import {attachRepairSuggestions} from './repair-controls.js';
 import {RepairImages, mountRepairImages} from './repair-images.js';
 import {openDateRange} from './date-range.js';
 import {Auth} from './auth.js';
-import {Repository, PAGE_SIZE} from './data.js';
+import {Repository} from './data.js';
 import {escapeHtml as e, money, icon, iconButton, field, modal, submitForm, showError, statusLabel} from './ui.js';
 import {TEMPLATES, openInvoice} from './invoice.js';
 import {logo, navigation, homeHtml, listHtml, rowsHtml, reportHtml, summarizeRevenue, reportResultHtml} from './workspace-view.js';
@@ -14,7 +14,7 @@ const state = {context: null, membership: null, view: 'home', rows: [], search: 
 let auth, repository, disposeCustomers, disposeUserAdmin;
 const errorBox = '<p class="error" data-error role="alert" hidden></p>';
 const workspaceLoader = '<div class="workspace-loader" role="status" aria-label="Loading JobTracker"><img src="./src/assets/jobtracker.png" alt="" width="64" height="64"><span class="workspace-loader-spinner" aria-hidden="true"></span></div>';
-const brand = `${logo}<span>JobTracker<small>Repair Management</small></span>`;
+const brand = `${logo}<span>JobTracker</span>`;
 const templateOptions = selected => Object.entries(TEMPLATES).map(([key, label]) => `<option value="${key}" ${selected === key ? 'selected' : ''}>${label}</option>`).join('');
 const statusOptions = selected => ['in-progress', 'completed', 'Pending-Payment', 'cancelled'].map(value => `<option value="${value}" ${selected === value ? 'selected' : ''}>${statusLabel(value)}</option>`).join('');
 const canAdmin = () => ['owner', 'admin'].includes(state.membership?.role);
@@ -31,26 +31,26 @@ function resetData() {
     Object.assign(state, {context: null, membership: null, rows: [], search: '', status: '', cursors: [null], page: 0, hasNext: false, view: 'home', reportRange: null});
 }
 function authLayout(content) {
-    root.innerHTML = `<div class="auth-layout"><header class="auth-header"><a class="brand" href="./">${brand}</a></header><section class="auth-content"><div class="auth-card">${content}</div><p class="auth-footer">JobTracker &middot; Repair Order Management</p></section></div>`;
+    root.innerHTML = `<div class="auth-layout"><header class="auth-header"><a class="brand" href="./">${brand}</a></header><section class="auth-content"><div class="auth-card">${content}</div></section></div>`;
 }
 function login(message = '') {
-    authLayout(`<span class="eyebrow">WELCOME BACK</span><h1>Sign in to your workspace</h1><p class="muted intro">Your orders, your team, your next repair.</p><form data-form="login">${errorBox}<fieldset><label class="field"><span>Username</span><input name="username" type="text" required maxlength="32" autocomplete="username" autocapitalize="none" spellcheck="false"></label><label class="field"><span>Password</span><span class="password-input"><input name="password" type="password" required autocomplete="current-password"><button type="button" data-action="password-visibility" aria-label="Show password" title="Show password">${icon('eye')}</button></span></label><div class="form-link-row"><button class="text-button" type="button" data-action="forgot">Forgot password?</button></div><button class="primary full" type="submit">Sign in ${icon('arrow')}</button></fieldset></form><p class="access-note">Need access? Ask your administrator for an account.<br>Your session stays in this browser tab.</p>`);
+    authLayout(`<h1>Sign in</h1><form data-form="login">${errorBox}<fieldset><label class="field"><span>Username</span><input name="username" type="text" required maxlength="32" autocomplete="username" autocapitalize="none" spellcheck="false"></label><label class="field"><span>Password</span><span class="password-input"><input name="password" type="password" required autocomplete="current-password"><button type="button" data-action="password-visibility" aria-label="Show password" title="Show password">${icon('eye')}</button></span></label><div class="form-link-row"><button class="text-button" type="button" data-action="forgot">Forgot password?</button></div><button class="primary full" type="submit">Sign in ${icon('arrow')}</button></fieldset></form><p class="access-note">Need an account? Ask your administrator.</p>`);
     showError(root, message);
 }
 function forgot() {
-    authLayout(`<span class="eyebrow">ACCOUNT ACCESS</span><h1>Reset your password</h1><p class="muted intro">Enter your email address to request a reset link.</p><form data-form="forgot">${errorBox}<fieldset>${field('Email address', 'email', '', {type: 'email', required: true, autocomplete: 'email', max: 254})}<button class="primary full" type="submit">Send reset link</button></fieldset><p class="notice" data-notice role="status" hidden></p></form><button class="text-button back-link" data-action="login">Back to sign in</button>`);
+    authLayout(`<h1>Reset your password</h1><p class="muted intro">Enter your email address to request a reset link.</p><form data-form="forgot">${errorBox}<fieldset>${field('Email address', 'email', '', {type: 'email', required: true, autocomplete: 'email', max: 254})}<button class="primary full" type="submit">Send reset link</button></fieldset><p class="notice" data-notice role="status" hidden></p></form><button class="text-button back-link" data-action="login">Back to sign in</button>`);
 }
 function passwordSetup() {
-    authLayout(`<span class="eyebrow">SECURE YOUR ACCOUNT</span><h1>Set your password</h1><p class="muted intro">Choose a password with at least 12 characters.</p><form data-form="set-password">${errorBox}<fieldset>${field('New password', 'password', '', {type: 'password', required: true, autocomplete: 'new-password', min: 12})}${field('Confirm password', 'confirmation', '', {type: 'password', required: true, autocomplete: 'new-password'})}<button class="primary full" type="submit">Save password</button></fieldset></form><button class="text-button back-link" data-action="logout">Sign out</button>`);
+    authLayout(`<h1>Set your password</h1><p class="muted intro">Choose a password with at least 12 characters.</p><form data-form="set-password">${errorBox}<fieldset>${field('New password', 'password', '', {type: 'password', required: true, autocomplete: 'new-password', min: 12})}${field('Confirm password', 'confirmation', '', {type: 'password', required: true, autocomplete: 'new-password'})}<button class="primary full" type="submit">Save password</button></fieldset></form><button class="text-button back-link" data-action="logout">Sign out</button>`);
 }
 function setup() {
-    authLayout(`<span class="eyebrow">MAKE IT YOURS</span><h1>Set up your company</h1><p class="muted intro">Create your repair workspace and choose how your invoices look. You will be its owner.</p><form data-form="setup">${errorBox}<fieldset>${field('Your name', 'name', state.context.profile?.display_name || '', {required: true, max: 100, autocomplete: 'name'})}${field('Company name', 'company', '', {required: true, max: 150, autocomplete: 'organization'})}<label class="field"><span>Invoice style</span><select name="template" required><option value="">Choose an invoice style</option>${templateOptions('')}</select></label><button class="primary full" type="submit">Create company ${icon('arrow')}</button></fieldset></form><p class="access-note">Joining an existing team? Ask its administrator to assign your account before continuing.</p><button class="text-button" data-action="logout">Sign out</button>`);
+    authLayout(`<h1>Set up your company</h1><p class="muted intro">You will be the owner of this company.</p><form data-form="setup">${errorBox}<fieldset>${field('Your name', 'name', state.context.profile?.display_name || '', {required: true, max: 100, autocomplete: 'name'})}${field('Company name', 'company', '', {required: true, max: 150, autocomplete: 'organization'})}<label class="field"><span>Invoice style</span><select name="template" required><option value="">Choose an invoice style</option>${templateOptions('')}</select></label><button class="primary full" type="submit">Create company ${icon('arrow')}</button></fieldset></form><p class="access-note">Joining an existing team? Ask its administrator to assign your account before continuing.</p><button class="text-button" data-action="logout">Sign out</button>`);
 }
 function blocked() {
-    authLayout(`<span class="eyebrow">COMPANY ACCESS</span><h1>Your workspace is unavailable</h1><p class="muted intro">Your company or membership may be suspended. Ask your administrator to check your access.</p>${errorBox}<button class="primary full" data-action="retry-context">Check access again</button><button class="text-button back-link" data-action="logout">Sign out</button>`);
+    authLayout(`<h1>Your workspace is unavailable</h1><p class="muted intro">Your company or membership may be suspended. Ask your administrator to check your access.</p>${errorBox}<button class="primary full" data-action="retry-context">Check access again</button><button class="text-button back-link" data-action="logout">Sign out</button>`);
 }
 function chooseCompany(memberships) {
-    authLayout(`<span class="eyebrow">YOUR COMPANIES</span><h1>Choose a workspace</h1><p class="muted intro">Keep each company's jobs and parts in its own workspace.</p>${errorBox}<div class="company-choices">${memberships.map(membership => `<button class="company-choice" data-action="select-company" data-company="${e(membership.company_id)}"><span><strong>${e(membership.company.name)}</strong><small>${e(membership.role)}</small></span>${icon('arrow')}</button>`).join('')}</div><button class="text-button back-link" data-action="logout">Sign out</button>`);
+    authLayout(`<h1>Choose a company</h1>${errorBox}<div class="company-choices">${memberships.map(membership => `<button class="company-choice" data-action="select-company" data-company="${e(membership.company_id)}"><span><strong>${e(membership.company.name)}</strong><small>${e(membership.role)}</small></span>${icon('arrow')}</button>`).join('')}</div><button class="text-button back-link" data-action="logout">Sign out</button>`);
 }
 async function loadContext(desiredCompany) {
     cancelWork();
@@ -186,7 +186,7 @@ function orderDetail(record) {
 }
 function settingsHtml() {
     const current = company();
-    return `<section class="settings-panel"><div class="settings-title"><span class="settings-icon">${icon('settings')}</span><div><h2>Company profile</h2><p class="muted">Changes apply to this company only.</p></div></div><form data-form="company">${errorBox}<fieldset ${canAdmin() ? '' : 'disabled'}>${field('Company name', 'name', current.name, {required: true, max: 150})}<label class="field"><span>Invoice style</span><select name="template" required><option value="">Choose an invoice style</option>${templateOptions(current.invoice_template)}</select></label>${canAdmin() ? '<button class="primary" type="submit">Save company details</button>' : ''}</fieldset><p class="notice" data-notice role="status" hidden></p></form>${canAdmin() ? '' : '<p class="access-note">An owner or administrator can edit company details.</p>'}<div data-user-management></div><div class="settings-divider"></div><h3>Your account</h3><p class="muted">${e(auth.session.user.email)}</p><button class="secondary" data-action="change-password">Change password</button></section>`;
+    return `<section class="settings-panel"><div class="settings-title"><div><h2>Company profile</h2></div></div><form data-form="company">${errorBox}<fieldset ${canAdmin() ? '' : 'disabled'}>${field('Company name', 'name', current.name, {required: true, max: 150})}<label class="field"><span>Invoice style</span><select name="template" required><option value="">Choose an invoice style</option>${templateOptions(current.invoice_template)}</select></label>${canAdmin() ? '<button class="primary" type="submit">Save company details</button>' : ''}</fieldset><p class="notice" data-notice role="status" hidden></p></form>${canAdmin() ? '' : '<p class="access-note">An owner or administrator can edit company details.</p>'}<div data-user-management></div><div class="settings-divider"></div><h3>Your account</h3><p class="muted">${e(auth.session.user.email)}</p><button class="secondary" data-action="change-password">Change password</button></section>`;
 }
 async function loadList() {
     state.controller?.abort();
@@ -216,7 +216,7 @@ async function loadList() {
 function renderRows() {
     const target = root.querySelector('#record-list');
     target.innerHTML = rowsHtml(state,canAdmin());
-    root.querySelector('#page-summary').textContent = `Page ${state.page + 1} - ${state.rows.length} record${state.rows.length === 1 ? '' : 's'} - up to ${PAGE_SIZE} per page`;
+    root.querySelector('#page-summary').textContent = `Page ${state.page + 1} · ${state.rows.length} record${state.rows.length === 1 ? '' : 's'}`;
     root.querySelector('[data-action=previous]').disabled = state.page === 0;
     root.querySelector('[data-action=next]').disabled = !state.hasNext;
 }
