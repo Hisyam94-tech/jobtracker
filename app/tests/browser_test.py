@@ -159,6 +159,9 @@ class MockSupabase:
             assert query['limit'] == '1' and query['select'] == 'id'
             count = 0 if query['company_id'] == 'eq.'+OTHER else 1
             return reply([{'id':record['id']}] if count else [], extra_headers={'Content-Range':f'0-0/{count}'})
+        if query.get('status','').startswith('in.('):
+            # Overview's "Needs your attention" list.
+            return reply([self.order] if query['company_id']=='eq.'+COMPANY else [])
         if query.get('limit') == '501':
             assert query['status'] == 'eq.completed'
             assert 'date_received.gte.' in query['and'] and 'date_received.lte.' in query['and']

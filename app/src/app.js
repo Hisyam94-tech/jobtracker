@@ -8,17 +8,17 @@ import {RepairImages, mountRepairImages} from './repair-images.js?v=2';
 import {openDateRange} from './date-range.js';
 import {Auth} from './auth.js?v=3';
 import {mountPasskeys, passkeyMessage, passkeyDevice, offerPasskey, markPasskeyOffered} from './passkeys.js?v=2';
-import {Repository} from './data.js?v=6';
+import {Repository} from './data.js?v=7';
 import {avatarUrl, mountPicture, pictureField, removeAvatar} from './avatar.js';
 import {escapeHtml as e, money, icon, iconButton, field, modal, submitForm, showError, statusLabel} from './ui.js';
 import {TEMPLATES, openInvoice} from './invoice.js?v=7';
-import {logo, navigation, homeHtml, listHtml, rowsHtml, reportHtml, summarizeRevenue, reportResultHtml} from './workspace-view.js?v=5';
+import {logo, navigation, homeHtml, listHtml, rowsHtml, reportHtml, summarizeRevenue, reportResultHtml, attentionHtml} from './workspace-view.js?v=6';
 
 const root = document.querySelector('#app');
 const state = {context: null, membership: null, view: 'home', rows: [], search: '', status: '', cursors: [null], page: 0, hasNext: false, generation: 0, controller: null};
 let auth, repository, uploadPicture, disposeCustomers, disposeUserAdmin, disposePasskeys, companyPad;
 const errorBox = '<p class="error" data-error role="alert" hidden></p>';
-const workspaceLoader = '<div class="workspace-loader" role="status" aria-label="Loading JobTracker"><img src="./src/assets/jobtracker.png" alt="" width="64" height="64"><span class="workspace-loader-spinner" aria-hidden="true"></span></div>';
+const workspaceLoader = '<div class="workspace-loader" role="status" aria-label="Loading JobTracker"><img src="./src/assets/jobtracker.png?v=2" alt="" width="64" height="64"><span class="workspace-loader-spinner" aria-hidden="true"></span></div>';
 const brand = `${logo}<span>JobTracker</span>`;
 // Kept here, not in ui.js, so a phone with a cached ui.js still shows it.
 const faceIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3M8 9v1.5M16 9v1.5M12 9v4h-1M8.5 16c2 1.5 5 1.5 7 0"/></svg>';
@@ -237,6 +237,13 @@ async function loadOverview() {
             if (generation !== state.generation) return;
             for (const [key,value] of Object.entries(values)) root.querySelector(`[data-metric="${key}"]`).textContent = value.toLocaleString();
         }).catch(error => { if (generation === state.generation) showError(root,error.message); }),
+        repository.attention(id,signal).then(rows => {
+            if (generation === state.generation) root.querySelector('[data-attention]').innerHTML = attentionHtml(rows);
+        }).catch(error => {
+            if (generation !== state.generation) return;
+            root.querySelector('[data-attention]').innerHTML = '<p class="attention-empty">Unavailable</p>';
+            showError(root,error.message);
+        }),
         repository.revenue(id,range.from,range.to,signal).then(rows => {
             if (generation !== state.generation) return;
             root.querySelector('[data-metric="revenue"]').textContent = money(summarizeRevenue(rows).total/100);
@@ -534,7 +541,7 @@ root.addEventListener('submit', event => {
         state.reportRange = {from: values.from, to: values.to}; renderWorkspace(); loadReport(); return;
     }
     if (form.dataset.form === 'search') {
-        state.search = values.search.trim(); state.status = values.status || ''; state.page = 0; state.cursors = [null];
+        state.search = values.search.trim(); state.status = state.view === 'orders' ? state.status : ''; state.page = 0; state.cursors = [null];
         renderWorkspace(); loadList(); return;
     }
     submitForm(form, async () => {
@@ -635,6 +642,10 @@ root.addEventListener('click', async event => {
             case 'navigate': {
                 cancelWork(); state.view = button.dataset.view; state.search = ''; state.status = button.dataset.status || '';  state.page = 0; state.cursors = [null]; state.rows = [];
                 renderWorkspace(); loadView(); break;
+            }
+            case 'open-order': {
+                cancelWork(); state.view = 'orders'; state.search = ''; state.status = ''; state.page = 0; state.cursors = [null]; state.rows = [];
+                renderWorkspace(); await loadList(); await openRecord('detail', button.dataset.id); break;
             }
             case 'filter-status': {
                 cancelWork(); state.status = button.dataset.status; state.page = 0; state.cursors = [null];
