@@ -1,9 +1,11 @@
 import {escapeHtml as e, money} from './ui.js';
-export const TEMPLATES = Object.freeze({circuitcare_v1: 'Classic blue', modern_v1: 'Modern teal'});
-export function invoiceHtml(order, company) {
+import {serviceReportHtml} from './service-report.js';
+export const TEMPLATES = Object.freeze({circuitcare_v1: 'Classic blue', modern_v1: 'Modern teal', service_report_v1: 'Service report'});
+export function invoiceHtml(order, company, extras = {}) {
     if (order.company_id !== company.id) throw new Error('The invoice company does not match this order.');
     if (!Object.hasOwn(TEMPLATES, company.invoice_template)) throw new Error('This company has an unsupported invoice style. Ask an administrator to choose a supported style.');
     if (!Array.isArray(order.components_changed)) throw new Error('The order component data is invalid.');
+    if (company.invoice_template === 'service_report_v1') return serviceReportHtml(order, company, extras);
     const modern = company.invoice_template === 'modern_v1';
     let total = 0;
     const rows = order.components_changed.map(component => {
@@ -24,7 +26,7 @@ export function invoiceHtml(order, company) {
 <h2>Components &amp; charges</h2><table><thead><tr><th>Description</th><th>Amount</th></tr></thead><tbody>${rows || '<tr><td colspan="2">No charges recorded</td></tr>'}</tbody></table><div class="grand-total"><span>Total</span><span>${e(money(total / 100))}</span></div>
 <footer class="footer">Thank you for choosing ${e(company.name)}.</footer></main></body></html>`;
 }
-export function openInvoice(order, company) {
-    const html = invoiceHtml(order, company);
+export function openInvoice(order, company, extras) {
+    const html = invoiceHtml(order, company, extras);
     window.InvoicePreview.open(html, 'Invoice-' + order.order_number.replace(/[^a-zA-Z0-9_-]/g, '_') + '.pdf');
 }
