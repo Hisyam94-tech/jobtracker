@@ -21,7 +21,7 @@ export class Repository {
         const user = this.auth.session.user.id;
         const [memberships, profiles] = await Promise.all([
             this.request('jobtracker_company_memberships', {select: 'company_id,role,status,company:jobtracker_companies(id,name,status,invoice_template,phone,email,address,updated_at)', user_id: 'eq.' + user, order: 'created_at.asc,company_id.asc', limit: 101}, {signal}),
-            this.request('jobtracker_profiles', {select: 'user_id,display_name,phone,setup_completed_at,updated_at', user_id: 'eq.' + user, limit: 1}, {signal})
+            this.request('jobtracker_profiles', {select: 'user_id,display_name,phone,avatar_path,setup_completed_at,updated_at', user_id: 'eq.' + user, limit: 1}, {signal})
         ]);
         if (memberships.length > 100) throw new Error('This account has more than 100 company memberships. Contact your administrator.');
         return {memberships, profile: profiles[0] || null};
@@ -45,6 +45,12 @@ export class Repository {
     }
     updateCompany(company, name, template) {
         return this.request('rpc/jobtracker_update_company', {}, {method: 'POST', body: {target_company_id: company.id, company_name: name, template_key: template, expected_updated_at: company.updated_at}});
+    }
+    async updateAvatar(user, path) {
+        const rows = await this.request('jobtracker_profiles', {user_id: 'eq.' + user, select: 'user_id,display_name,phone,avatar_path,setup_completed_at,updated_at'},
+            {method: 'PATCH', headers: {Prefer: 'return=representation'}, body: {avatar_path: path}});
+        if (!rows?.length) throw new Error('Your profile picture could not be saved. Please try again.');
+        return rows[0];
     }
     completeSetup(name, phone) {
         return this.request('rpc/jobtracker_complete_setup', {}, {method: 'POST', body: {full_name: name, contact_phone: phone}});
@@ -128,7 +134,7 @@ export class Repository {
         return rows;
     }
     async updateProfile(user, displayName, expectedUpdatedAt, phone) {
-        const rows = await this.request('jobtracker_profiles', {user_id: 'eq.' + user, updated_at: 'eq.' + expectedUpdatedAt, select: 'user_id,display_name,phone,setup_completed_at,updated_at'},
+        const rows = await this.request('jobtracker_profiles', {user_id: 'eq.' + user, updated_at: 'eq.' + expectedUpdatedAt, select: 'user_id,display_name,phone,avatar_path,setup_completed_at,updated_at'},
             {method: 'PATCH', headers: {Prefer: 'return=representation'}, body: {display_name: displayName, ...(phone !== undefined ? {phone} : {})}});
         if (!rows?.length) throw new Error('Your profile changed. Reload it before saving.');
         return rows[0];

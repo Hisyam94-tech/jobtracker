@@ -2,6 +2,7 @@
 Run: python cc/app/tests/browser_test.py
 Never connects to a live Supabase project or database.
 """
+import base64
 import copy
 import functools
 import http.server
@@ -39,6 +40,8 @@ class MockSupabase:
         self.created = []
         self.setup_done = STAMP
         self.phone = '0100000000'
+        self.avatar = None
+        self.pictures = []
         for company in self.companies.values():
             company.update({'phone':'0300000000', 'email':'shop@example.test', 'address':'2 Sample Street'})
     def session(self):
@@ -57,7 +60,9 @@ class MockSupabase:
             route.fulfill(status=204, headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'*','Access-Control-Allow-Methods':'GET,POST,PATCH,PUT,DELETE,OPTIONS'})
             return
         query = {k:v[0] for k,v in parse_qs(url.query).items()}
-        body = request.post_data_json if request.post_data else None
+        body = None
+        if request.post_data_buffer and 'json' in request.headers.get('content-type', ''):
+            body = request.post_data_json
         self.calls.append((request.method, url.path, query, body))
         def reply(value, status=200, extra_headers=None):
             route.fulfill(status=status, content_type='application/json', headers={'Access-Control-Allow-Origin':'*', 'Access-Control-Expose-Headers':'Content-Range', **(extra_headers or {})}, body=json.dumps(value))
@@ -86,8 +91,17 @@ class MockSupabase:
         if path == '/rest/v1/jobtracker_company_memberships':
             assert query['user_id'] == 'eq.' + USER
             return reply(self.memberships)
+        if path.startswith('/storage/v1/object/') and 'jobtracker-avatars' in path:
+            if request.method == 'POST':
+                assert path.startswith('/storage/v1/object/jobtracker-avatars/' + USER + '/') and path.endswith('.jpg')
+                assert request.headers['content-type'] == 'image/jpeg'
+                self.pictures.append(request.post_data_buffer)
+                return reply({'Key': path})
+            if request.method == 'DELETE': return reply({})
+            return route.fulfill(content_type='image/jpeg', headers={'Access-Control-Allow-Origin':'*'}, body=self.pictures[-1])
         if path == '/rest/v1/jobtracker_profiles':
-            return reply([{'user_id':USER, 'display_name':body['display_name'] if body else 'Test Owner', 'phone':self.phone, 'setup_completed_at':self.setup_done, 'updated_at':STAMP}])
+            if body and 'avatar_path' in body: self.avatar = body['avatar_path']
+            return reply([{'user_id':USER, 'display_name':(body or {}).get('display_name', 'Test Owner'), 'phone':self.phone, 'avatar_path':self.avatar, 'setup_completed_at':self.setup_done, 'updated_at':STAMP}])
         if path == '/rest/v1/rpc/jobtracker_complete_setup':
             assert set(body) == {'full_name','contact_phone'}
             self.setup_done = STAMP
@@ -278,7 +292,10 @@ def run():
         page.get_by_label('Your phone').fill('0111111111')
         page.get_by_label('Business phone').fill('0322222222')
         page.get_by_label('Business address').fill('1 Test Road')
-        expect(page.get_by_label('Company name')).to_have_value('CircuitCare Test')
+        expect(page.get_by_label('Company name')).to_have_value('')
+        photo = base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a3ioAAAAASUVORK5CYII=')
+        page.get_by_label('Profile picture').set_input_files({'name':'me.png','mimeType':'image/png','buffer':photo})
+        expect(page.locator('[data-picture] img')).to_be_visible()
         page.get_by_label('Company name').fill('My Own Repairs')
         page.get_by_role('button',name='Save and continue').click()
         # Business email is still empty, so the screen stays.
@@ -290,6 +307,8 @@ def run():
         expect(page.get_by_role('heading',name='Overview')).to_be_visible()
         assert mock.companies[COMPANY]['address']=='1 Test Road'
         assert mock.companies[COMPANY]['name']=='My Own Repairs'
+        assert mock.avatar and mock.pictures[-1][:2]==b'\xff\xd8'
+        expect(page.locator('.home-avatar')).to_be_visible()
         page.locator('.sidebar nav button[data-view=orders][data-status=""]').click()
         page.locator('#record-list').get_by_role('button',name='View invoice').first.click()
         invoice=page.frame_locator('iframe[title="Repair invoice"]')
