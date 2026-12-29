@@ -18,6 +18,8 @@ class ReportMock(MockSupabase):
         super().__init__()
         self.companies[COMPANY]['invoice_template'] = 'service_report_v1'
         self.reports = []
+        self.uploads = []
+        self.files = {}
         self.customers = [{'id': CUSTOMER, 'company_id': COMPANY, 'customer_name': 'Alex Tan', 'phone': '0123456789', 'email': None, 'address': '9 Sample Road'}]
         self.order.update({'customer_id': CUSTOMER, 'customer_address': '9 Sample Road',
                            'images': [{'path': f'{COMPANY}/{USER}/{"a" * 32}.png', 'name': 'a.png', 'type': 'image/png', 'size': 68, 'caption': 'Print before'}],
@@ -38,11 +40,16 @@ class ReportMock(MockSupabase):
                 self.reports.append(body['details'])
                 self.companies[COMPANY]['report_details'] = body['details']
                 return reply(None)
+            if url.path.startswith('/storage/v1/object/jobtracker-repair-images/') and request.method == 'POST':
+                self.uploads.append((url.path, request.headers['content-type']))
+                self.files[url.path.split('jobtracker-repair-images/')[1]] = (request.headers['content-type'], request.post_data_buffer)
+                return reply({'Key': url.path})
             if url.path == '/rest/v1/jobtracker_customers' and request.method == 'GET':
                 assert parse_qs(url.query)['select'] == ['contact_person,contact_phone']
                 return reply([{'contact_person': 'Ms Contact', 'contact_phone': '0199999999'}])
             if url.path.startswith('/storage/v1/object/authenticated/jobtracker-repair-images/'):
-                return route.fulfill(content_type='image/png', headers=headers, body=PNG)
+                kind, data = self.files.get(url.path.split('jobtracker-repair-images/')[1], ('image/png', PNG))
+                return route.fulfill(content_type=kind, headers=headers, body=data)
         super().route(route)
 
 
@@ -90,6 +97,44 @@ def run():
             assert frame.evaluate('document.documentElement.scrollWidth <= innerWidth + 1')
             page.set_viewport_size({'width': 900, 'height': 1500})
             page.locator('iframe[title="Repair invoice"]').screenshot(path=str(Path(__file__).parent / 'service-report.png'))
+            page.locator('.invoice-preview [data-action=close]').click()
+            page.set_viewport_size({'width': 390, 'height': 844})
+
+            # Sign with the pointer, add a stamp photo, and see both on the report.
+            page.locator('.row-menu:visible').first.click()
+            page.locator('dialog').get_by_role('button', name='Signatures', exact=True).click()
+            signing = page.locator('.signature-dialog')
+            page.get_by_role('button', name='Save signatures', exact=True).click()
+            expect(signing.locator('[data-error]')).to_contain_text('first')
+            for key in ['customer', 'technician']:
+                pad = signing.locator(f'[data-pad={key}]')
+                pad.scroll_into_view_if_needed()
+                box = pad.bounding_box()
+                page.mouse.move(box['x'] + 30, box['y'] + box['height'] * .6)
+                page.mouse.down()
+                for step in range(1, 9):
+                    page.mouse.move(box['x'] + 30 + step * 28, box['y'] + box['height'] * (.3 if step % 2 else .7))
+                page.mouse.up()
+            signing.locator('[name=stamp]').set_input_files({'name': 'stamp.png', 'mimeType': 'image/png', 'buffer': PNG})
+            assert signing.locator('.dialog-body').evaluate('el => el.scrollWidth <= el.clientWidth + 1')
+            page.screenshot(path=str(Path(__file__).parent / 'signatures.png'))
+            page.get_by_role('button', name='Save signatures', exact=True).click()
+            expect(signing).to_have_count(0)
+            assert sorted(kind for _, kind in mock.uploads) == ['image/jpeg', 'image/png', 'image/png'], mock.uploads
+            assert set(mock.order['service']['signatures']) == {'customer', 'stamp', 'technician'}
+            assert mock.order['service']['serial_number'] == 'SN-1'
+            page.locator('.row-menu:visible').first.click()
+            page.locator('dialog').get_by_role('button', name='View invoice', exact=True).click()
+            expect(report.locator('.ink img')).to_have_count(3)
+            # The drawn signature, not a blank picture, reaches the report.
+            assert report.locator('.ink img.sign').first.evaluate('''image => {
+                const canvas = document.createElement('canvas'); canvas.width = image.naturalWidth; canvas.height = image.naturalHeight;
+                const context = canvas.getContext('2d'); context.drawImage(image, 0, 0);
+                const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
+                return image.naturalWidth === 600 && pixels.some((value, index) => index % 4 === 0 && value < 80);
+            }''')
+            page.set_viewport_size({'width': 900, 'height': 1500})
+            page.locator('iframe[title="Repair invoice"]').screenshot(path=str(Path(__file__).parent / 'service-report-signed.png'))
             page.locator('.invoice-preview [data-action=close]').click()
             page.set_viewport_size({'width': 390, 'height': 844})
 

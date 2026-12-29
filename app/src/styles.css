@@ -221,3 +221,6 @@
 @media(max-width:767px){.component-row.report-row{grid-template-columns:70px minmax(0,1fr) 44px}.component-row.report-row>:first-child{grid-column:1/-1}}
 .repair-image-grid input[data-caption]{width:100%;box-sizing:border-box;margin-top:6px;font-size:16px}
 .report-settings[hidden]{display:none}.report-settings{display:grid;gap:14px;margin:8px 0 16px}.report-logo{max-width:200px;max-height:80px;justify-self:start}
+.signature-field{margin:0 0 20px}.signature-field h3{font-size:14px;margin:0 0 8px}
+.signature-field canvas{display:block;width:100%;height:auto;aspect-ratio:600/220;border:1px dashed #9ca3af;border-radius:10px;background:#fff;touch-action:none;cursor:crosshair}
+.signed{display:flex;align-items:center;gap:12px;margin-bottom:8px}.signed img{max-width:60%;max-height:80px;border:1px solid #e5e7eb;border-radius:8px}
