@@ -177,6 +177,11 @@ function newCustomer() {
 }
 // The phone's bottom "Add" button.
 async function showInvoice(record, current) {
+    await openInvoiceFor(record, current);
+    const subtitle = document.querySelector('.invoice-preview .invoice-heading small');
+    if (subtitle) subtitle.textContent = [record.customer_name, record.order_number].filter(Boolean).join(' \u00b7 ');
+}
+async function openInvoiceFor(record, current) {
     if (current.invoice_template !== 'service_report_v1') return openInvoice(record, current);
     const generation = state.generation;
     const customer = record.customer_id ? await repository.customerContact(current.id, record.customer_id) : null;
@@ -290,10 +295,31 @@ function editProfile() {
         dialog.close(); renderWorkspace(); loadView();
     }); };
 }
+// Turns a dialog into a bottom sheet (a centred card on wider screens) with a subtitle.
+function asSheet(dialog, record, extra = '') {
+    dialog.classList.add('action-sheet');
+    if (extra) dialog.classList.add(extra);
+    const subtitle = [record.customer_name, record.order_number].filter(Boolean).join(' \u00b7 ');
+    const title = dialog.querySelector('header h2');
+    title.insertAdjacentHTML('beforebegin', '<div class="sheet-title"></div>');
+    title.previousElementSibling.append(title);
+    title.insertAdjacentHTML('afterend', `<small>${e(subtitle)}</small>`);
+}
+const shortDay = value => value ? new Date(value + 'T12:00:00').toLocaleDateString('en-MY', {day:'numeric', month:'short'}) : '';
+function noteTime(value) {
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? value : date.toLocaleString('en-MY', {day:'numeric', month:'short', hour:'numeric', minute:'2-digit'});
+}
 function orderDetail(record) {
     if (!Array.isArray(record.components_changed)) throw new Error('This order has invalid component data.');
     const generation = state.generation;
-    const dialog = modal('Order details - ' + record.order_number,`<div class="order-detail"><span class="status status-${e(record.status)}">${e(statusLabel(record.status))}</span><div class="detail-grid"><section><h3>Customer Information</h3><strong>${e(record.customer_name)}</strong><p>${e(record.phone)}</p><p>${e(record.email)}</p><p>${e(record.customer_address)}</p></section><section><h3>Device Information</h3><strong>${e(record.device)}</strong><p>Received: ${e(record.date_received)}</p></section></div><section><h3>Issue Description</h3><p>${e(record.issue)}</p></section><section><h3>Components &amp; charges</h3>${record.components_changed.map(c=>`<div class="charge-line"><span>${e(c.name)}</span><strong>${e(money(c.cost))}</strong></div>`).join('') || '<p>No charges added.</p>'}${discountOf(record) ? `<div class="charge-line"><span>Discount</span><strong>-${e(money(discountOf(record)))}</strong></div>` : ''}</section><section data-repair-images></section><div class="detail-actions"><button class="primary" data-detail="invoice">${icon('orders')}View invoice</button><button class="secondary" data-detail="edit">${icon('edit')}Edit order</button><button class="secondary" data-detail="notes">${icon('eye')}Order notes</button>${canAdmin()?'<button class="danger" data-detail="delete">Delete order</button>':''}</div>${errorBox}</div>`);
+    const charges = record.components_changed.map(c => `<div class="charge-line"><span>${e(c.name)}</span><strong>${e(money(c.cost))}</strong></div>`).join('') || '<p>No charges added.</p>';
+    const discount = discountOf(record) ? `<div class="charge-line"><span>Discount</span><strong>-${e(money(discountOf(record)))}</strong></div>` : '';
+    const total = money(orderTotal(record));
+    const contact = [record.phone, record.email].filter(Boolean).join(' \u00b7 ');
+    const dates = [record.date_received ? `Received ${shortDay(record.date_received)}` : '', record.end_date ? `Completed ${shortDay(record.end_date)}` : ''].filter(Boolean).join(' \u00b7 ');
+    const dialog = modal('Order details', `<div class="order-detail"><div class="order-hero"><div><small>Total</small><strong>${e(total)}</strong></div><span class="status status-${e(record.status)}">${e(statusLabel(record.status))}</span></div><section><h3>Customer</h3><strong>${e(record.customer_name)}</strong>${contact ? `<p>${e(contact)}</p>` : ''}${record.customer_address ? `<p>${e(record.customer_address)}</p>` : ''}</section><section><h3>Device</h3><strong>${e(record.device)}</strong><p>${e(record.issue)}</p><p>${e(dates)}</p></section><section><h3>Charges</h3>${charges}${discount}<div class="charge-line charge-total"><span>Total</span><strong>${e(total)}</strong></div></section><section data-repair-images></section>${canAdmin() ? '<button class="sheet-link-danger" type="button" data-detail="delete">Delete order</button>' : ''}${errorBox}<div class="detail-actions sheet-footer"><button class="sheet-square" type="button" data-detail="edit" aria-label="Edit order" title="Edit order">${icon('edit')}</button><button class="sheet-square" type="button" data-detail="notes" aria-label="Order notes" title="Order notes">${icon('note')}</button><button class="primary" type="button" data-detail="invoice">View invoice</button></div></div>`);
+    asSheet(dialog, record);
     mountRepairImages(dialog.querySelector('[data-repair-images]'), dialog, new RepairImages(auth, record.company_id), record.images, false);
     dialog.addEventListener('click', async event => {
         const button = event.target.closest('[data-detail]');
@@ -417,6 +443,12 @@ function serviceValues(values, record) {
         // Whoever first fills in the report is the technician on it.
         technician_name: before.technician_name || profile.display_name || '', technician_phone: before.technician_phone || profile.phone || ''};
 }
+function editOrderContent(item) {
+    const status = item.status || 'in-progress';
+    const chips = ['in-progress', 'completed', 'Pending-Payment', 'cancelled'].map(value => `<label><input type="radio" name="status" value="${value}" ${status === value ? 'checked' : ''}><span>${statusLabel(value)}</span></label>`).join('');
+    const hidden = ['phone', 'email', 'customer_id', 'customer_address'].map(name => `<input type="hidden" name="${name}" value="${e(item[name])}">`).join('');
+    return `<section class="edit-card"><h3>Status</h3><div class="status-chips" role="radiogroup" aria-label="Status">${chips}</div></section><section class="edit-card"><h3>Customer and device</h3><div class="form-grid">${field('Order number', 'order_number', item.order_number, {required: true, max: 20})}${field('Customer name', 'customer_name', item.customer_name, {required: true, max: 100})}<div class="field wide new-customer" data-new-customer hidden><button class="secondary" type="button" data-action="add-new-customer"></button></div>${field('Device', 'device', item.device, {required: true, max: 100})}${hidden}<label class="field wide"><span>Issue description</span><textarea name="issue" required rows="3">${e(item.issue)}</textarea></label>${isServiceReport() ? serviceFields(item.service || {}) : ''}</div></section><section class="edit-card"><h3>Dates</h3><div class="form-grid edit-dates">${field('Date received', 'date_received', item.date_received || localDate(), {type: 'date', required: true})}${field('Date completed (optional)', 'end_date', item.end_date, {type: 'date'})}</div></section><section class="repair-images edit-card" data-repair-images></section><section class="edit-card"><div class="section-heading"><h3>Components &amp; charges</h3><button type="button" class="text-button" data-action="add-component">+ Add charge</button></div><p class="muted small">Invoice totals use these charges.</p><div data-components>${(item.components_changed || []).map(componentRow).join('')}</div></section>`;
+}
 function editor(record = null) {
     const kind = state.view;
     const companyId = company().id;
@@ -424,8 +456,11 @@ function editor(record = null) {
     const isOrder = kind === 'orders';
     const item = record || {};
     if (isOrder && record && !Array.isArray(item.components_changed)) throw new Error('This order has invalid component data.');
-    const content = isOrder ? `<div class="form-grid">${field('Order number', 'order_number', item.order_number, {required: true, max: 20})}${field('Customer name', 'customer_name', item.customer_name, {required: true, max: 100})}<div class="field wide new-customer" data-new-customer hidden><button class="secondary" type="button" data-action="add-new-customer"></button></div>${field('Device', 'device', item.device, {required: true, max: 100})}<label class="field"><span>Status</span><select name="status">${statusOptions(item.status || 'in-progress')}</select></label>${field('Date received', 'date_received', item.date_received || localDate(), {type: 'date', required: true})}${field('Date completed (optional)', 'end_date', item.end_date, {type: 'date'})}<input type="hidden" name="phone" value="${e(item.phone)}"><input type="hidden" name="email" value="${e(item.email)}"><input type="hidden" name="customer_id" value="${e(item.customer_id)}"><input type="hidden" name="customer_address" value="${e(item.customer_address)}"><label class="field wide"><span>Issue description</span><textarea name="issue" required rows="3">${e(item.issue)}</textarea></label>${isServiceReport() ? serviceFields(item.service || {}) : ''}</div><section class="repair-images" data-repair-images></section><div class="section-heading"><h3>Components &amp; charges</h3><button type="button" class="text-button" data-action="add-component">+ Add charge</button></div><p class="muted small">Invoice totals use these charges.</p><div data-components>${(item.components_changed || []).map(componentRow).join('')}</div>` : `<div class="form-grid">${field('Part number', 'part_number', item.part_number, {required: true, max: 50})}${field('Part name', 'part_name', item.part_name, {required: true, max: 100})}${field('Quantity', 'quantity', item.quantity ?? 0, {type: 'number', required: true, min: 0, max: 2147483647, step: '1'})}${field('Unit price (RM)', 'unit_price', item.unit_price ?? 0, {type: 'number', required: true, min: 0, max: 99999999.99, step: '0.01'})}${field('Minimum quantity', 'min_quantity', item.min_quantity ?? 5, {type: 'number', required: true, min: 0, max: 2147483647, step: '1'})}${field('Category', 'category', item.category ?? 'Other', {required: true, max: 50})}${field('Supplier (optional)', 'supplier', item.supplier, {max: 100})}${field('Location (optional)', 'location', item.location, {max: 50})}<label class="field wide"><span>Description</span><textarea name="description" rows="3">${e(item.description)}</textarea></label></div>`;
-    const dialog = modal(`${record ? 'Edit' : 'New'} ${isOrder ? 'repair order' : 'spare part'}`, `<form>${errorBox}<fieldset>${content}<div class="dialog-footer"><button class="secondary" type="button" data-action="cancel">Cancel</button><button class="primary" type="submit">${record ? 'Save changes' : isOrder ? 'Create order' : 'Add part'}</button></div></fieldset></form>`);
+    const editing = isOrder && Boolean(record);
+    let content = isOrder ? `<div class="form-grid">${field('Order number', 'order_number', item.order_number, {required: true, max: 20})}${field('Customer name', 'customer_name', item.customer_name, {required: true, max: 100})}<div class="field wide new-customer" data-new-customer hidden><button class="secondary" type="button" data-action="add-new-customer"></button></div>${field('Device', 'device', item.device, {required: true, max: 100})}<label class="field"><span>Status</span><select name="status">${statusOptions(item.status || 'in-progress')}</select></label>${field('Date received', 'date_received', item.date_received || localDate(), {type: 'date', required: true})}${field('Date completed (optional)', 'end_date', item.end_date, {type: 'date'})}<input type="hidden" name="phone" value="${e(item.phone)}"><input type="hidden" name="email" value="${e(item.email)}"><input type="hidden" name="customer_id" value="${e(item.customer_id)}"><input type="hidden" name="customer_address" value="${e(item.customer_address)}"><label class="field wide"><span>Issue description</span><textarea name="issue" required rows="3">${e(item.issue)}</textarea></label>${isServiceReport() ? serviceFields(item.service || {}) : ''}</div><section class="repair-images" data-repair-images></section><div class="section-heading"><h3>Components &amp; charges</h3><button type="button" class="text-button" data-action="add-component">+ Add charge</button></div><p class="muted small">Invoice totals use these charges.</p><div data-components>${(item.components_changed || []).map(componentRow).join('')}</div>` : `<div class="form-grid">${field('Part number', 'part_number', item.part_number, {required: true, max: 50})}${field('Part name', 'part_name', item.part_name, {required: true, max: 100})}${field('Quantity', 'quantity', item.quantity ?? 0, {type: 'number', required: true, min: 0, max: 2147483647, step: '1'})}${field('Unit price (RM)', 'unit_price', item.unit_price ?? 0, {type: 'number', required: true, min: 0, max: 99999999.99, step: '0.01'})}${field('Minimum quantity', 'min_quantity', item.min_quantity ?? 5, {type: 'number', required: true, min: 0, max: 2147483647, step: '1'})}${field('Category', 'category', item.category ?? 'Other', {required: true, max: 50})}${field('Supplier (optional)', 'supplier', item.supplier, {max: 100})}${field('Location (optional)', 'location', item.location, {max: 50})}<label class="field wide"><span>Description</span><textarea name="description" rows="3">${e(item.description)}</textarea></label></div>`;
+    if (editing) content = editOrderContent(item);
+    const dialog = modal(editing ? 'Edit order' : `${record ? 'Edit' : 'New'} ${isOrder ? 'repair order' : 'spare part'}`, `<form>${errorBox}<fieldset>${content}<div class="dialog-footer${editing ? ' sheet-footer' : ''}"><button class="secondary" type="button" data-action="cancel">Cancel</button><button class="primary" type="submit">${record ? 'Save changes' : isOrder ? 'Create order' : 'Add part'}</button></div></fieldset></form>`);
+    if (editing) asSheet(dialog, record, 'edit-sheet');
     const form = dialog.querySelector('form');
     let images, suggested = '';
     // Fill in the next order number unless the user has already typed one.
@@ -500,7 +535,9 @@ function notesDialog(record) {
     if (!Array.isArray(record.updates)) throw new Error('This order has invalid notes data.');
     const companyId = company().id;
     const generation = state.generation;
-    const dialog = modal('Order notes - ' + record.order_number, `<div class="notes-list">${record.updates.length ? record.updates.map(note => `<article><p>${e(note.text)}</p><small>${e(note.user)} - ${e(note.date)}</small></article>`).join('') : '<p class="muted">No notes yet.</p>'}</div><form>${errorBox}<fieldset><label class="field"><span>Add a progress note</span><textarea name="note" rows="3" maxlength="4000" required></textarea></label><button class="primary" type="submit">Save note</button></fieldset></form>`);
+    const notes = record.updates.length ? `<ol class="note-timeline">${record.updates.map(note => `<li><p>${e(note.text)}</p><small>${e([note.user, noteTime(note.date)].filter(Boolean).join(' \u00b7 '))}</small></li>`).join('')}</ol>` : '<p class="muted">No notes yet.</p>';
+    const dialog = modal('Order notes', `<div class="notes-list">${notes}</div><form>${errorBox}<fieldset class="sheet-footer"><div class="note-composer"><textarea name="note" rows="1" maxlength="4000" required aria-label="Add a progress note" placeholder="Add a progress note\u2026"></textarea><button class="primary note-send" type="submit" aria-label="Save note" title="Save note"></button></div></fieldset></form>`);
+    asSheet(dialog, record, 'notes-sheet');
     const form = dialog.querySelector('form');
     form.onsubmit = event => {
         event.preventDefault();
@@ -517,7 +554,13 @@ function notesDialog(record) {
 }
 function deleteDialog(record) {
     const kind = state.view, companyId = company().id, generation = state.generation;
-    const dialog = modal('Delete ' + (kind === 'orders' ? 'order' : 'part'), `<p>Delete <strong>${e(record.order_number || record.part_number)}</strong>? This permanently removes the record.</p><form>${errorBox}<fieldset><div class="dialog-footer"><button class="secondary" type="button" data-cancel>Cancel</button><button class="danger" type="submit">Delete record</button></div></fieldset></form>`);
+    const isOrder = kind === 'orders';
+    const total = isOrder && Array.isArray(record.components_changed) ? money(orderTotal(record)) : '';
+    const body = isOrder
+        ? `<div class="delete-confirm"><div class="delete-bin">${icon('trash')}</div><h3>Delete this order?</h3><p>This permanently removes it. You can't undo this.</p><div class="delete-card"><div><strong>${e(record.customer_name)}</strong><small>${e([record.device, record.issue, record.order_number].filter(Boolean).join(' \u00b7 '))}</small></div><strong>${e(total)}</strong></div><form>${errorBox}<fieldset><button class="delete-solid" type="submit">Delete order</button><button class="delete-keep" type="button" data-cancel>Keep order</button></fieldset></form></div>`
+        : `<p>Delete <strong>${e(record.part_number)}</strong>? This permanently removes the record.</p><form>${errorBox}<fieldset><div class="dialog-footer"><button class="secondary" type="button" data-cancel>Cancel</button><button class="danger" type="submit">Delete record</button></div></fieldset></form>`;
+    const dialog = modal(isOrder ? 'Delete order' : 'Delete part', body);
+    if (isOrder) dialog.classList.add('action-sheet', 'delete-sheet');
     dialog.querySelector('[data-cancel]').onclick = () => dialog.close();
     const form = dialog.querySelector('form');
     form.onsubmit = event => {

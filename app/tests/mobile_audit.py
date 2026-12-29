@@ -136,7 +136,7 @@ def run(only='',output='audit-results.json'):
                     dialog.locator('[data-action=add-component]').click()
                     row=dialog.locator('.component-row').last
                     row.locator('[name=component_name]').fill('Charge '+cost);row.locator('[name=component_cost]').fill(cost)
-                dialog.locator('[name=status]').select_option('completed');dialog.locator('[name=end_date]').fill('2026-10-24')
+                dialog.locator('[name=status][value=completed]').check(force=True);dialog.locator('[name=end_date]').fill('2026-10-24')
                 dialog.locator('form').evaluate('(form)=>{form.requestSubmit();form.requestSubmit();}')
                 expect(dialog).to_have_count(0)
                 assert len(mock.writes)==1,'Double submit created duplicate writes'
@@ -197,7 +197,7 @@ def run(only='',output='audit-results.json'):
                 dialog.get_by_role('button',name='Delete record',exact=True).click();expect(dialog).to_have_count(0)
                 page.reload();navigate(page,'parts');expect(card).to_have_count(0)
                 navigate(page,'orders');page.locator('.compact-order').first.click();page.get_by_role('button',name='Delete order',exact=True).click()
-                dialog.get_by_role('button',name='Delete record',exact=True).click();expect(dialog).to_have_count(0)
+                dialog.get_by_role('button',name='Delete order',exact=True).click();expect(dialog).to_have_count(0)
                 page.reload();navigate(page,'orders');expect(page.locator('.compact-order')).to_have_count(0)
             case('Parts create/edit/reload, cancel deletion, confirmed part and repair deletion',parts_delete)
 
