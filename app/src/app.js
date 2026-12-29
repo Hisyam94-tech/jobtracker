@@ -41,7 +41,7 @@ function forgot() {
     authLayout(`<h1>Reset your password</h1><p class="muted intro">Enter your email address to request a reset link.</p><form data-form="forgot">${errorBox}<fieldset>${field('Email address', 'email', '', {type: 'email', required: true, autocomplete: 'email', max: 254})}<button class="primary full" type="submit">Send reset link</button></fieldset><p class="notice" data-notice role="status" hidden></p></form><button class="text-button back-link" data-action="login">Back to sign in</button>`);
 }
 function passwordSetup() {
-    authLayout(`<h1>Set your password</h1><p class="muted intro">Choose a password with at least 12 characters.</p><form data-form="set-password">${errorBox}<fieldset>${field('New password', 'password', '', {type: 'password', required: true, autocomplete: 'new-password', min: 12})}${field('Confirm password', 'confirmation', '', {type: 'password', required: true, autocomplete: 'new-password'})}<button class="primary full" type="submit">Save password</button></fieldset></form><button class="text-button back-link" data-action="logout">Sign out</button>`);
+    authLayout(`<h1>Set your password</h1><form data-form="set-password">${errorBox}<fieldset>${field('New password', 'password', '', {type: 'password', required: true, autocomplete: 'new-password'})}${field('Confirm password', 'confirmation', '', {type: 'password', required: true, autocomplete: 'new-password'})}<button class="primary full" type="submit">Save password</button></fieldset></form><button class="text-button back-link" data-action="logout">Sign out</button>`);
 }
 function setup() {
     authLayout(`<h1>Set up your company</h1><p class="muted intro">You will be the owner of this company.</p><form data-form="setup">${errorBox}<fieldset>${field('Your name', 'name', state.context.profile?.display_name || '', {required: true, max: 100, autocomplete: 'name'})}${field('Company name', 'company', '', {required: true, max: 150, autocomplete: 'organization'})}<label class="field"><span>Invoice style</span><select name="template" required><option value="">Choose an invoice style</option>${templateOptions('')}</select></label><button class="primary full" type="submit">Create company ${icon('arrow')}</button></fieldset></form><p class="access-note">Joining an existing team? Ask its administrator to assign your account before continuing.</p><button class="text-button" data-action="logout">Sign out</button>`);
@@ -339,7 +339,6 @@ root.addEventListener('submit', event => {
                 break;
             }
             case 'set-password': {
-                if (values.password.length < 12) throw new Error('Use at least 12 characters.');
                 if (values.password !== values.confirmation) throw new Error('The passwords do not match.');
                 await auth.setPassword(values.password); form.reset(); await loadContext(); break;
             }
