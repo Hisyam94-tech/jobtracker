@@ -218,3 +218,24 @@ dialog,.form-dialog{border-radius:18px}
 .repair-image-grid figure button{top:6px;right:6px;width:28px;height:28px;min-height:28px;padding:0;background:rgba(15,23,42,.65);color:#fff;box-shadow:none}
 .repair-image-grid figure button::after{content:"";position:absolute;inset:-6px}
 .repair-image-hint{margin:10px 0 0;font-size:12px;color:#667085}
+
+/* Components and charges: compact rows, one add button and a total bar. */
+.charges-heading{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:0 0 12px}.charges-heading h3{margin:0;font-size:15px}
+.edit-sheet .edit-card .charges-heading h3{margin:0;font-size:12px}
+.charges-heading>span{padding:4px 10px;border-radius:99px;background:#e8f0fd;color:#0b57d0;font-size:12px;font-weight:600}
+.charge-table{padding:10px;border-radius:16px;background:#f5f6f8}.edit-sheet .charge-table{padding:0}
+.charge-head,.charge-table .component-row{display:grid;grid-template-columns:minmax(0,1fr) 92px 34px;gap:6px;align-items:center}
+.charge-table.with-qty .charge-head,.charge-table.with-qty .component-row.report-row{grid-template-columns:minmax(0,1fr) 52px 84px 34px}
+.charge-head{margin-bottom:6px;font-size:11px;font-weight:600;color:#667085}.charge-table:not(:has(.component-row)) .charge-head{display:none}
+.charge-table .component-row{align-items:center;margin:0 0 6px;padding:0;border:0}
+.charge-table .component-row.report-row>:first-child{grid-column:auto}
+.charge-table .field{position:relative;min-width:0;margin:0;gap:0}.charge-table .field>span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.charge-table .component-row input{width:100%;min-width:0;height:44px;margin:0;padding:0 9px;border-radius:10px;background:#fff;font-size:16px}
+.charge-table input[name=component_qty]{text-align:center}.charge-table input[name=component_unit],.charge-table input[name=component_cost]{text-align:right}
+.charge-table input[type=number]{appearance:textfield;-moz-appearance:textfield}.charge-table input::-webkit-inner-spin-button{-webkit-appearance:none}
+.charge-table .component-row .icon-button{width:34px;height:44px;margin:0;padding:0;border:0;background:none;color:#98a2b3}
+.charge-add{display:block;width:100%;min-height:44px;border:2px dashed #9db8ea;border-radius:12px;background:#f3f7fe;color:#0b57d0;font:inherit;font-weight:600;cursor:pointer}
+.charge-bar{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:10px;padding:14px 16px;border-radius:16px;background:#0b57d0;color:#fff}
+.charge-bar small{display:block;font-size:12px;opacity:.85}.charge-bar strong{font-size:24px}
+.charge-bar button{flex:none;min-height:36px;padding:0 14px;border:0;border-radius:99px;background:#ffffff26;color:#fff;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.charge-discount{margin-top:10px}.charge-discount[hidden]{display:none}

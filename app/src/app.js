@@ -432,7 +432,7 @@ async function requireCustomer(form, companyId, record) {
     throw new Error(`"${name}" isn't a saved customer yet. Add them first.`);
 }
 function serviceFields(service) {
-    return `${field('Serial no. (optional)', 'serial_number', service.serial_number, {max: 60})}<label class="field"><span>Under warranty</span><select name="warranty"><option value="no">No</option><option value="yes" ${service.warranty === 'yes' ? 'selected' : ''}>Yes</option></select></label><label class="field wide"><span>Diagnostic / recommendation</span><textarea name="diagnostic" rows="5" maxlength="4000">${e(service.diagnostic)}</textarea></label>${field('Discount (RM)', 'discount', service.discount ?? '', {type: 'number', min: 0, max: 99999999.99, step: '0.01'})}`;
+    return `${field('Serial no. (optional)', 'serial_number', service.serial_number, {max: 60})}<label class="field"><span>Under warranty</span><select name="warranty"><option value="no">No</option><option value="yes" ${service.warranty === 'yes' ? 'selected' : ''}>Yes</option></select></label><label class="field wide"><span>Diagnostic / recommendation</span><textarea name="diagnostic" rows="5" maxlength="4000">${e(service.diagnostic)}</textarea></label>`;
 }
 function serviceValues(values, record) {
     const profile = state.context.profile || {};
@@ -443,6 +443,21 @@ function serviceValues(values, record) {
         // Whoever first fills in the report is the technician on it.
         technician_name: before.technician_name || profile.display_name || '', technician_phone: before.technician_phone || profile.phone || ''};
 }
+// Charges as a compact table: one button adds a row, and the bar underneath keeps the total.
+function chargesBlock(item) {
+    const report = isServiceReport(), service = item.service || {};
+    return `<div class="charges-heading"><h3>Components &amp; charges</h3><span data-charge-count></span></div><div class="charge-table${report ? ' with-qty' : ''}"><div class="charge-head" aria-hidden="true"><span>Item</span>${report ? '<span>Qty</span>' : ''}<span>Price (RM)</span></div><div data-components>${(item.components_changed || []).map(componentRow).join('')}</div><button type="button" class="charge-add" data-action="add-component">+ Add item</button></div><div class="charge-bar"><div><small data-total-note>Total</small><strong data-total></strong></div>${report ? '<button type="button" data-action="edit-discount" aria-expanded="false">Edit discount</button>' : ''}</div>${report ? `<div class="charge-discount" hidden>${field('Discount (RM)', 'discount', service.discount || '', {type: 'number', min: 0, max: 99999999.99, step: '0.01'})}</div>` : ''}`;
+}
+// Totals from what is typed now, before anything is saved.
+function updateCharges(form) {
+    const rows = Array.from(form.querySelectorAll('.component-row'), readCharge);
+    const components_changed = rows.map(row => ({cost: Number.isFinite(row.cost) ? row.cost : 0}));
+    const service = {discount: Number(form.elements.discount?.value) || 0};
+    const discount = discountOf({service});
+    form.querySelector('[data-charge-count]').textContent = `${rows.length} ${rows.length === 1 ? 'item' : 'items'}`;
+    form.querySelector('[data-total]').textContent = money(orderTotal({components_changed, service}));
+    form.querySelector('[data-total-note]').textContent = discount ? `Total after ${money(discount)} discount` : 'Total';
+}
 function statusPicker(status) {
     // The usual path is shown as steps; cancelling sits apart from it.
     const radio = value => `<input type="radio" name="status" value="${value}" ${status === value ? 'checked' : ''}>`;
@@ -452,7 +467,7 @@ function statusPicker(status) {
 function editOrderContent(item) {
     const status = item.status || 'in-progress';
     const hidden = ['phone', 'email', 'customer_id', 'customer_address'].map(name => `<input type="hidden" name="${name}" value="${e(item[name])}">`).join('');
-    return `<section class="edit-card"><h3>Status</h3>${statusPicker(status)}</section><section class="edit-card"><h3>Customer and device</h3><div class="form-grid">${field('Order number', 'order_number', item.order_number, {required: true, max: 20})}${field('Customer name', 'customer_name', item.customer_name, {required: true, max: 100})}<div class="field wide new-customer" data-new-customer hidden><button class="secondary" type="button" data-action="add-new-customer"></button></div>${field('Device', 'device', item.device, {required: true, max: 100})}${hidden}<label class="field wide"><span>Issue description</span><textarea name="issue" required rows="3">${e(item.issue)}</textarea></label>${isServiceReport() ? serviceFields(item.service || {}) : ''}</div></section><section class="edit-card"><h3>Dates</h3><div class="form-grid edit-dates">${field('Date received', 'date_received', item.date_received || localDate(), {type: 'date', required: true})}${field('Date completed', 'end_date', item.end_date, {type: 'date'})}</div></section><section class="repair-images edit-card" data-repair-images></section><section class="edit-card"><div class="section-heading"><h3>Components &amp; charges</h3><button type="button" class="text-button" data-action="add-component">+ Add charge</button></div><p class="muted small">Invoice totals use these charges.</p><div data-components>${(item.components_changed || []).map(componentRow).join('')}</div></section>`;
+    return `<section class="edit-card"><h3>Status</h3>${statusPicker(status)}</section><section class="edit-card"><h3>Customer and device</h3><div class="form-grid">${field('Order number', 'order_number', item.order_number, {required: true, max: 20})}${field('Customer name', 'customer_name', item.customer_name, {required: true, max: 100})}<div class="field wide new-customer" data-new-customer hidden><button class="secondary" type="button" data-action="add-new-customer"></button></div>${field('Device', 'device', item.device, {required: true, max: 100})}${hidden}<label class="field wide"><span>Issue description</span><textarea name="issue" required rows="3">${e(item.issue)}</textarea></label>${isServiceReport() ? serviceFields(item.service || {}) : ''}</div></section><section class="edit-card"><h3>Dates</h3><div class="form-grid edit-dates">${field('Date received', 'date_received', item.date_received || localDate(), {type: 'date', required: true})}${field('Date completed', 'end_date', item.end_date, {type: 'date'})}</div></section><section class="repair-images edit-card" data-repair-images></section><section class="edit-card">${chargesBlock(item)}</section>`;
 }
 function editor(record = null) {
     const kind = state.view;
@@ -462,7 +477,7 @@ function editor(record = null) {
     const item = record || {};
     if (isOrder && record && !Array.isArray(item.components_changed)) throw new Error('This order has invalid component data.');
     const editing = isOrder && Boolean(record);
-    let content = isOrder ? `<div class="form-grid">${field('Order number', 'order_number', item.order_number, {required: true, max: 20})}${field('Customer name', 'customer_name', item.customer_name, {required: true, max: 100})}<div class="field wide new-customer" data-new-customer hidden><button class="secondary" type="button" data-action="add-new-customer"></button></div>${field('Device', 'device', item.device, {required: true, max: 100})}<div class="status-field"><span>Status</span>${statusPicker(item.status || 'in-progress')}</div>${field('Date received', 'date_received', item.date_received || localDate(), {type: 'date', required: true})}${field('Date completed', 'end_date', item.end_date, {type: 'date'})}<input type="hidden" name="phone" value="${e(item.phone)}"><input type="hidden" name="email" value="${e(item.email)}"><input type="hidden" name="customer_id" value="${e(item.customer_id)}"><input type="hidden" name="customer_address" value="${e(item.customer_address)}"><label class="field wide"><span>Issue description</span><textarea name="issue" required rows="3">${e(item.issue)}</textarea></label>${isServiceReport() ? serviceFields(item.service || {}) : ''}</div><section class="repair-images" data-repair-images></section><div class="section-heading"><h3>Components &amp; charges</h3><button type="button" class="text-button" data-action="add-component">+ Add charge</button></div><p class="muted small">Invoice totals use these charges.</p><div data-components>${(item.components_changed || []).map(componentRow).join('')}</div>` : `<div class="form-grid">${field('Part number', 'part_number', item.part_number, {required: true, max: 50})}${field('Part name', 'part_name', item.part_name, {required: true, max: 100})}${field('Quantity', 'quantity', item.quantity ?? 0, {type: 'number', required: true, min: 0, max: 2147483647, step: '1'})}${field('Unit price (RM)', 'unit_price', item.unit_price ?? 0, {type: 'number', required: true, min: 0, max: 99999999.99, step: '0.01'})}${field('Minimum quantity', 'min_quantity', item.min_quantity ?? 5, {type: 'number', required: true, min: 0, max: 2147483647, step: '1'})}${field('Category', 'category', item.category ?? 'Other', {required: true, max: 50})}${field('Supplier (optional)', 'supplier', item.supplier, {max: 100})}${field('Location (optional)', 'location', item.location, {max: 50})}<label class="field wide"><span>Description</span><textarea name="description" rows="3">${e(item.description)}</textarea></label></div>`;
+    let content = isOrder ? `<div class="form-grid">${field('Order number', 'order_number', item.order_number, {required: true, max: 20})}${field('Customer name', 'customer_name', item.customer_name, {required: true, max: 100})}<div class="field wide new-customer" data-new-customer hidden><button class="secondary" type="button" data-action="add-new-customer"></button></div>${field('Device', 'device', item.device, {required: true, max: 100})}<div class="status-field"><span>Status</span>${statusPicker(item.status || 'in-progress')}</div>${field('Date received', 'date_received', item.date_received || localDate(), {type: 'date', required: true})}${field('Date completed', 'end_date', item.end_date, {type: 'date'})}<input type="hidden" name="phone" value="${e(item.phone)}"><input type="hidden" name="email" value="${e(item.email)}"><input type="hidden" name="customer_id" value="${e(item.customer_id)}"><input type="hidden" name="customer_address" value="${e(item.customer_address)}"><label class="field wide"><span>Issue description</span><textarea name="issue" required rows="3">${e(item.issue)}</textarea></label>${isServiceReport() ? serviceFields(item.service || {}) : ''}</div><section class="repair-images" data-repair-images></section>${chargesBlock(item)}` : `<div class="form-grid">${field('Part number', 'part_number', item.part_number, {required: true, max: 50})}${field('Part name', 'part_name', item.part_name, {required: true, max: 100})}${field('Quantity', 'quantity', item.quantity ?? 0, {type: 'number', required: true, min: 0, max: 2147483647, step: '1'})}${field('Unit price (RM)', 'unit_price', item.unit_price ?? 0, {type: 'number', required: true, min: 0, max: 99999999.99, step: '0.01'})}${field('Minimum quantity', 'min_quantity', item.min_quantity ?? 5, {type: 'number', required: true, min: 0, max: 2147483647, step: '1'})}${field('Category', 'category', item.category ?? 'Other', {required: true, max: 50})}${field('Supplier (optional)', 'supplier', item.supplier, {max: 100})}${field('Location (optional)', 'location', item.location, {max: 50})}<label class="field wide"><span>Description</span><textarea name="description" rows="3">${e(item.description)}</textarea></label></div>`;
     if (editing) content = editOrderContent(item);
     const dialog = modal(editing ? 'Edit order' : `${record ? 'Edit' : 'New'} ${isOrder ? 'repair order' : 'spare part'}`, `<form>${errorBox}<fieldset>${content}<div class="dialog-footer${editing ? ' sheet-footer' : ''}"><button class="secondary" type="button" data-action="cancel">Cancel</button><button class="primary" type="submit">${record ? 'Save changes' : isOrder ? 'Create order' : 'Add part'}</button></div></fieldset></form>`);
     if (editing) asSheet(dialog, record, 'edit-sheet');
@@ -495,6 +510,7 @@ function editor(record = null) {
             completed.required = done;
         };
         form.addEventListener('change', requireCompleted); requireCompleted();
+        form.addEventListener('input', () => updateCharges(form)); updateCharges(form);
         // The browser's own scroll can leave the field hidden behind the Save bar.
         completed.addEventListener('invalid', () => setTimeout(() => completed.scrollIntoView({block: 'center'})));
     }
@@ -507,6 +523,13 @@ function editor(record = null) {
         }});
         if (action === 'add-component') dialog.querySelector('[data-components]').insertAdjacentHTML('beforeend', componentRow());
         if (action === 'remove-component') event.target.closest('.component-row').remove();
+        if (action === 'edit-discount') {
+            const panel = dialog.querySelector('.charge-discount');
+            panel.hidden = !panel.hidden;
+            event.target.closest('[data-action]').setAttribute('aria-expanded', String(!panel.hidden));
+            if (!panel.hidden) panel.querySelector('input').focus();
+        }
+        if (action === 'add-component' || action === 'remove-component') updateCharges(form);
     });
     form.onsubmit = event => {
         event.preventDefault();
