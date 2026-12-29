@@ -9,7 +9,7 @@ import {Repository} from './data.js?v=3';
 import {avatarUrl, mountPicture, pictureField, removeAvatar} from './avatar.js';
 import {escapeHtml as e, money, icon, iconButton, field, modal, submitForm, showError, statusLabel} from './ui.js';
 import {TEMPLATES, openInvoice} from './invoice.js?v=2';
-import {logo, navigation, homeHtml, listHtml, rowsHtml, reportHtml, summarizeRevenue, reportResultHtml} from './workspace-view.js';
+import {logo, navigation, homeHtml, listHtml, rowsHtml, reportHtml, summarizeRevenue, reportResultHtml} from './workspace-view.js?v=2';
 
 const root = document.querySelector('#app');
 const state = {context: null, membership: null, view: 'home', rows: [], search: '', status: '', cursors: [null], page: 0, hasNext: false, generation: 0, controller: null};
@@ -149,6 +149,33 @@ async function showHomePicture() {
     if (!url || !heading?.isConnected) return;
     const image = new Image(); image.src = url; image.alt = ''; image.className = 'home-avatar';
     heading.prepend(image);
+}
+async function startNewOrder() {
+    if (state.view !== 'orders') {
+        cancelWork(); state.view = 'orders'; state.search = ''; state.status = ''; state.page = 0; state.cursors = [null];
+        renderWorkspace();
+        const loading = loadList(), generation = state.generation;
+        await loading;
+        if (generation !== state.generation) return;
+    }
+    if (state.membership && state.view === 'orders') editor();
+}
+function newCustomer() {
+    cancelWork(); state.view = 'customers'; state.rows = [];
+    renderWorkspace();
+    // The page's own button opens the form; phones hide it from view.
+    root.querySelector('[data-customer-action=add]').click();
+}
+// The phone's bottom "Add" button.
+function addMenu() {
+    const dialog = modal('Add', `<div class="add-menu"><button class="secondary" type="button" data-add="order">${icon('orders')}New order</button><button class="secondary" type="button" data-add="customer">${icon('user')}Add customer</button></div>`);
+    dialog.addEventListener('click', event => {
+        const choice = event.target.closest('[data-add]')?.dataset.add;
+        if (!choice) return;
+        dialog.close();
+        if (choice === 'customer') newCustomer();
+        else startNewOrder().catch(error => showError(root, error.message));
+    });
 }
 function loadView() {
     if (state.view === 'home') return loadOverview();
@@ -476,16 +503,8 @@ root.addEventListener('click', async event => {
                 cancelWork(); state.status = button.dataset.status; state.page = 0; state.cursors = [null];
                 renderWorkspace(); loadList(); break;
             }
-            case 'new-order': {
-                if (state.view !== 'orders') {
-                    cancelWork(); state.view = 'orders'; state.search = ''; state.status = ''; state.page = 0; state.cursors = [null];
-                    renderWorkspace();
-                    const loading = loadList(), generation = state.generation;
-                    await loading;
-                    if (generation !== state.generation) return;
-                }
-                if (state.membership && state.view === 'orders') editor(); break;
-            }
+            case 'new-order': await startNewOrder(); break;
+            case 'add-menu': addMenu(); break;
             case 'refresh-overview': await loadOverview(); break;
             case 'report-range': reportRangeDialog(); break;
             case 'edit-profile': editProfile(); break;

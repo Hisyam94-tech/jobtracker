@@ -204,3 +204,5 @@
 .picture-field{display:flex;align-items:center;gap:16px;margin-bottom:20px}.picture-preview{flex:none;width:72px;height:72px;border-radius:50%;background:#f3f4f6;border:1px solid var(--line);display:grid;place-items:center;overflow:hidden;color:#9ca3af}.picture-preview svg{width:32px;height:32px}.picture-preview img{width:100%;height:100%;object-fit:cover}
 .picture-choose{display:flex;flex-direction:column;gap:4px;font-size:12px;color:#6b7280;min-width:0;cursor:pointer}.picture-choose strong{color:#374151}.picture-choose input{max-width:100%;font-size:12px}
 .home-page .home-heading .home-avatar{width:56px;height:56px;border-radius:50%;object-fit:cover;flex:none}.home-heading .home-avatar+div{flex:1;min-width:0}
+.add-menu{display:grid;gap:12px}.add-menu button{display:flex;align-items:center;justify-content:center;gap:10px;min-height:56px;font-size:15px}.add-menu svg{width:22px;height:22px}
+@media(max-width:767px){.customer-heading [data-customer-action=add]{display:none}}

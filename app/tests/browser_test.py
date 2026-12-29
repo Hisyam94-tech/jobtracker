@@ -238,7 +238,8 @@ def run():
         page.get_by_role('button',name='Save note',exact=True).click()
         page.locator('dialog').wait_for(state='detached')
         assert mock.order['updates'][0]['text']=='Waiting for parts'
-        page.locator('.mobile-tab-bar [data-action=new-order]').click()
+        page.locator('.mobile-tab-bar [data-action=add-menu]').click()
+        page.get_by_role('button',name='New order',exact=True).click()
         for label,value in [('Order number','JT0002'),('Customer name','Jamie'),('Phone','0123456789'),('Device','Phone'),('Issue description','Repair port')]:
             page.get_by_label(label,exact=True).fill(value)
         page.get_by_role('button',name='Add charge').click()

@@ -86,7 +86,8 @@ def navigate(page,view):
         page.locator(selector).first.click()
 
 def new_order(page,number='AUDIT-001'):
-    page.locator('.mobile-tab-bar [data-action=new-order]').click()
+    page.locator('.mobile-tab-bar [data-action=add-menu]').click()
+    page.get_by_role('button', name='New order', exact=True).click()
     dialog=page.locator('.repair-dialog')
     for key,value in {'order_number':number,'customer_name':'Audit Customer','phone':'0123456789','email':'audit@example.test','device':'Audit Phone','issue':'Audit issue','date_received':'2026-10-24','estimated_cost':'99.99'}.items():
         dialog.locator(f'[name={key}]').fill(value)
@@ -228,7 +229,7 @@ def run(only='',output='audit-results.json'):
                         navigate(page,view)
                         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1'),(width,height,view)
                     navigate(page,'orders')
-                    selector='.mobile-tab-bar [data-action=new-order]' if width<768 else '.records-heading [data-action=new-order]'
+                    selector='.mobile-tab-bar [data-action=add-menu]' if width<768 else '.records-heading [data-action=new-order]'
                     page.locator(selector).click();dialog=page.locator('.repair-dialog')
                     assert dialog.evaluate('(el)=>el.scrollWidth<=el.clientWidth+1'),(width,height,'repair')
                     for name in ['date_received','end_date']:
