@@ -1,6 +1,6 @@
 import {mountUserAdmin} from './user-admin.js?v=4';
-import {customersHtml, mountCustomers} from './customers.js';
-import {attachRepairSuggestions} from './repair-controls.js';
+import {customersHtml, mountCustomers, customerDialog} from './customers.js?v=2';
+import {attachRepairSuggestions, fillCustomer, showNewCustomer} from './repair-controls.js?v=2';
 import {RepairImages, mountRepairImages} from './repair-images.js';
 import {openDateRange} from './date-range.js';
 import {Auth} from './auth.js?v=3';
@@ -9,7 +9,7 @@ import {Repository} from './data.js?v=5';
 import {avatarUrl, mountPicture, pictureField, removeAvatar} from './avatar.js';
 import {escapeHtml as e, money, icon, iconButton, field, modal, submitForm, showError, statusLabel} from './ui.js';
 import {TEMPLATES, openInvoice} from './invoice.js?v=2';
-import {logo, navigation, homeHtml, listHtml, rowsHtml, reportHtml, summarizeRevenue, reportResultHtml} from './workspace-view.js?v=3';
+import {logo, navigation, homeHtml, listHtml, rowsHtml, reportHtml, summarizeRevenue, reportResultHtml} from './workspace-view.js?v=4';
 
 const root = document.querySelector('#app');
 const state = {context: null, membership: null, view: 'home', rows: [], search: '', status: '', cursors: [null], page: 0, hasNext: false, generation: 0, controller: null};
@@ -168,6 +168,31 @@ function newCustomer() {
     root.querySelector('[data-customer-action=add]').click();
 }
 // The phone's bottom "Add" button.
+async function openRecord(action, recordId) {
+    const generation = state.generation, id = company().id, kind = state.view;
+    const record = await repository.detail(kind, id, recordId);
+    if (generation !== state.generation) return;
+    if (action === 'detail') orderDetail(record);
+    if (action === 'edit') editor(record);
+    if (action === 'notes') notesDialog(record);
+    if (action === 'delete') deleteDialog(record);
+    if (action === 'invoice') {
+        const current = await repository.company(id);
+        if (generation === state.generation) openInvoice(record, current);
+    }
+}
+function orderMenu(recordId) {
+    const row = state.rows.find(item => item.id === recordId);
+    if (!row) return;
+    const choice = (action, name, label) => `<button class="${action === 'delete' ? 'danger' : 'secondary'}" type="button" data-choice="${action}">${icon(name)}${label}</button>`;
+    const dialog = modal(`Order ${row.order_number}`, `<div class="add-menu">${choice('detail', 'eye', 'View order')}${choice('invoice', 'orders', 'View invoice')}${choice('notes', 'note', 'Order notes')}${choice('edit', 'edit', 'Edit order')}${canAdmin() ? choice('delete', 'trash', 'Delete order') : ''}</div>`);
+    dialog.addEventListener('click', event => {
+        const action = event.target.closest('[data-choice]')?.dataset.choice;
+        if (!action) return;
+        dialog.close();
+        openRecord(action, recordId).catch(error => showError(root, error.message));
+    });
+}
 function addMenu() {
     const dialog = modal('Add', `<div class="add-menu"><button class="secondary" type="button" data-add="order">${icon('orders')}New order</button><button class="secondary" type="button" data-add="customer">${icon('user')}Add customer</button></div>`);
     dialog.addEventListener('click', event => {
@@ -313,6 +338,20 @@ function localDate() { const now = new Date(); return `${now.getFullYear()}-${St
 function componentRow(component = {name: '', cost: 0}) {
     return `<div class="component-row">${field('Description', 'component_name', component.name, {required: true, max: 200})}${field('Cost (RM)', 'component_cost', component.cost, {type: 'number', required: true, min: 0, max: 99999999.99, step: '0.01'})}${iconButton('remove-component', 'close', 'Remove charge')}</div>`;
 }
+// An order needs a saved customer. Editing an order without changing its name is left alone.
+async function requireCustomer(form, companyId, record) {
+    const name = form.elements.customer_name.value.trim();
+    if (form.elements.customer_id.value || (record && name === record.customer_name.trim())) return;
+    if (!name) throw new Error('Enter the customer name.');
+    const {rows} = await repository.customers(companyId, {search: name.slice(0, 100), field: 'customer_name'});
+    const matches = rows.filter(row => row.customer_name.trim().toLowerCase() === name.toLowerCase());
+    if (matches.length === 1) return fillCustomer(form, matches[0]);
+    if (matches.length) throw new Error('More than one customer has that name. Pick one from the list.');
+    showNewCustomer(form, true);
+    // The submit button is at the bottom, so bring the prompt into view.
+    form.querySelector('[data-new-customer]').scrollIntoView({block: 'center'});
+    throw new Error(`"${name}" isn't a saved customer yet. Add them first.`);
+}
 function editor(record = null) {
     const kind = state.view;
     const companyId = company().id;
@@ -320,7 +359,7 @@ function editor(record = null) {
     const isOrder = kind === 'orders';
     const item = record || {};
     if (isOrder && record && !Array.isArray(item.components_changed)) throw new Error('This order has invalid component data.');
-    const content = isOrder ? `<div class="form-grid">${field('Order number', 'order_number', item.order_number, {required: true, max: 20})}${field('Customer name', 'customer_name', item.customer_name, {required: true, max: 100})}${field('Phone', 'phone', item.phone, {required: true, type: 'tel', max: 40})}${field('Email (optional)', 'email', item.email, {type: 'email', max: 254})}${field('Device', 'device', item.device, {required: true, max: 100})}<label class="field"><span>Status</span><select name="status">${statusOptions(item.status || 'in-progress')}</select></label>${field('Date received', 'date_received', item.date_received || localDate(), {type: 'date', required: true})}${field('Date completed (optional)', 'end_date', item.end_date, {type: 'date'})}<input type="hidden" name="customer_id" value="${e(item.customer_id)}"><input type="hidden" name="customer_address" value="${e(item.customer_address)}"><label class="field wide"><span>Issue description</span><textarea name="issue" required rows="3">${e(item.issue)}</textarea></label></div><section class="repair-images" data-repair-images></section><div class="section-heading"><h3>Components &amp; charges</h3><button type="button" class="text-button" data-action="add-component">+ Add charge</button></div><p class="muted small">Invoice totals use these charges.</p><div data-components>${(item.components_changed || []).map(componentRow).join('')}</div>` : `<div class="form-grid">${field('Part number', 'part_number', item.part_number, {required: true, max: 50})}${field('Part name', 'part_name', item.part_name, {required: true, max: 100})}${field('Quantity', 'quantity', item.quantity ?? 0, {type: 'number', required: true, min: 0, max: 2147483647, step: '1'})}${field('Unit price (RM)', 'unit_price', item.unit_price ?? 0, {type: 'number', required: true, min: 0, max: 99999999.99, step: '0.01'})}${field('Minimum quantity', 'min_quantity', item.min_quantity ?? 5, {type: 'number', required: true, min: 0, max: 2147483647, step: '1'})}${field('Category', 'category', item.category ?? 'Other', {required: true, max: 50})}${field('Supplier (optional)', 'supplier', item.supplier, {max: 100})}${field('Location (optional)', 'location', item.location, {max: 50})}<label class="field wide"><span>Description</span><textarea name="description" rows="3">${e(item.description)}</textarea></label></div>`;
+    const content = isOrder ? `<div class="form-grid">${field('Order number', 'order_number', item.order_number, {required: true, max: 20})}${field('Customer name', 'customer_name', item.customer_name, {required: true, max: 100})}<div class="field wide new-customer" data-new-customer hidden><button class="secondary" type="button" data-action="add-new-customer"></button></div>${field('Device', 'device', item.device, {required: true, max: 100})}<label class="field"><span>Status</span><select name="status">${statusOptions(item.status || 'in-progress')}</select></label>${field('Date received', 'date_received', item.date_received || localDate(), {type: 'date', required: true})}${field('Date completed (optional)', 'end_date', item.end_date, {type: 'date'})}<input type="hidden" name="phone" value="${e(item.phone)}"><input type="hidden" name="email" value="${e(item.email)}"><input type="hidden" name="customer_id" value="${e(item.customer_id)}"><input type="hidden" name="customer_address" value="${e(item.customer_address)}"><label class="field wide"><span>Issue description</span><textarea name="issue" required rows="3">${e(item.issue)}</textarea></label></div><section class="repair-images" data-repair-images></section><div class="section-heading"><h3>Components &amp; charges</h3><button type="button" class="text-button" data-action="add-component">+ Add charge</button></div><p class="muted small">Invoice totals use these charges.</p><div data-components>${(item.components_changed || []).map(componentRow).join('')}</div>` : `<div class="form-grid">${field('Part number', 'part_number', item.part_number, {required: true, max: 50})}${field('Part name', 'part_name', item.part_name, {required: true, max: 100})}${field('Quantity', 'quantity', item.quantity ?? 0, {type: 'number', required: true, min: 0, max: 2147483647, step: '1'})}${field('Unit price (RM)', 'unit_price', item.unit_price ?? 0, {type: 'number', required: true, min: 0, max: 99999999.99, step: '0.01'})}${field('Minimum quantity', 'min_quantity', item.min_quantity ?? 5, {type: 'number', required: true, min: 0, max: 2147483647, step: '1'})}${field('Category', 'category', item.category ?? 'Other', {required: true, max: 50})}${field('Supplier (optional)', 'supplier', item.supplier, {max: 100})}${field('Location (optional)', 'location', item.location, {max: 50})}<label class="field wide"><span>Description</span><textarea name="description" rows="3">${e(item.description)}</textarea></label></div>`;
     const dialog = modal(`${record ? 'Edit' : 'New'} ${isOrder ? 'repair order' : 'spare part'}`, `<form>${errorBox}<fieldset>${content}<div class="dialog-footer"><button class="secondary" type="button" data-action="cancel">Cancel</button><button class="primary" type="submit">${record ? 'Save changes' : isOrder ? 'Create order' : 'Add part'}</button></div></fieldset></form>`);
     const form = dialog.querySelector('form');
     let images, suggested = '';
@@ -342,14 +381,24 @@ function editor(record = null) {
     dialog.addEventListener('click', event => {
         const action = event.target.closest('[data-action]')?.dataset.action;
         if (action === 'cancel') dialog.close();
+        if (action === 'add-new-customer') customerDialog(repository, companyId, {name: form.elements.customer_name.value.trim(), onSaved: saved => {
+            if (!dialog.open) return;
+            fillCustomer(form, saved); showError(form, '');
+        }});
         if (action === 'add-component') dialog.querySelector('[data-components]').insertAdjacentHTML('beforeend', componentRow());
         if (action === 'remove-component') event.target.closest('.component-row').remove();
     });
     form.onsubmit = event => {
         event.preventDefault();
-        const values = Object.fromEntries(new FormData(form));
         submitForm(form, async () => {
             if (generation !== state.generation) throw new Error('The workspace changed. Reopen this form.');
+            if (isOrder) await requireCustomer(form, companyId, record);
+            // Read after the check above, which may have filled in the customer.
+            // A disabled fieldset is left out of FormData, so enable it while reading.
+            const fieldset = form.querySelector('fieldset');
+            fieldset.disabled = false;
+            const values = Object.fromEntries(new FormData(form));
+            fieldset.disabled = true;
             let payload;
             if (isOrder) {
                 payload = Object.fromEntries(['order_number','customer_name','phone','email','device','issue','status','date_received'].map(key => [key, values[key].trim()]));
@@ -538,21 +587,10 @@ root.addEventListener('click', async event => {
                 const last = state.rows.at(-1); if (!last || !state.hasNext) break;
                 state.cursors[++state.page] = {created_at: last.created_at, id: last.id}; await loadList(); break;
             }
-            case 'detail': case 'edit': case 'notes': case 'delete': case 'invoice': {
-                const generation = state.generation, id = company().id, kind = state.view;
+            case 'detail': case 'edit': case 'notes': case 'delete': case 'invoice':
                 button.disabled = true;
-                const record = await repository.detail(kind, id, button.dataset.id);
-                if (generation !== state.generation) return;
-                if (action === 'detail') orderDetail(record);
-                if (action === 'edit') editor(record);
-                if (action === 'notes') notesDialog(record);
-                if (action === 'delete') deleteDialog(record);
-                if (action === 'invoice') {
-                    const current = await repository.company(id);
-                    if (generation === state.generation) openInvoice(record, current);
-                }
-                break;
-            }
+                await openRecord(action, button.dataset.id); break;
+            case 'row-menu': orderMenu(button.dataset.id); break;
         }
     } catch (error) { showError(root, error.message); }
     finally { if (button.isConnected) button.disabled = false; }

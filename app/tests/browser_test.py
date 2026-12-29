@@ -35,6 +35,7 @@ class MockSupabase:
         self.memberships = [] if scenario == 'new' else [{'company_id': COMPANY, 'role': 'staff' if scenario == 'staff' else 'owner', 'status': 'suspended' if scenario == 'suspended' else 'active', 'company': None if scenario == 'suspended' else self.companies[COMPANY]}]
         if scenario == 'multi':
             self.memberships.append({'company_id': OTHER, 'role': 'admin', 'status': 'active', 'company': self.companies[OTHER]})
+        self.customers = []
         self.order = {'id': '30000000-0000-4000-8000-000000000001', 'company_id': COMPANY, 'order_number': 'JT0001', 'customer_name': 'Alex Tan', 'phone': '0123456789', 'email': 'alex@example.test', 'device': 'Laptop', 'issue': 'Screen replacement', 'estimated_cost': 120, 'status': 'in-progress', 'date_received': '2026-10-23', 'end_date': None, 'components_changed': [{'name':'Screen repair', 'cost': 100.25}], 'images': [], 'updates': [], 'created_at': STAMP, 'updated_at': STAMP}
         self.part = {'id': '40000000-0000-4000-8000-000000000001', 'company_id': COMPANY, 'part_number': 'PART01', 'part_name': 'Screen', 'description': 'Replacement', 'quantity': 3, 'min_quantity': 5, 'unit_price': 80, 'supplier': '', 'location': 'A1', 'category': 'Screens', 'created_at': STAMP, 'updated_at': STAMP}
         self.created = []
@@ -129,7 +130,12 @@ class MockSupabase:
             return reply([self.order])
         if path == '/rest/v1/rpc/jobtracker_list_customers':
             assert body['target_company_id'] in self.companies
-            return reply([])
+            return reply([row for row in self.customers if row['company_id'] == body['target_company_id']])
+        if path == '/rest/v1/jobtracker_customers':
+            assert request.method == 'POST' and body['company_id'] == COMPANY
+            row = {**body, 'id': '50000000-0000-4000-8000-000000000001', 'created_at': STAMP, 'updated_at': STAMP}
+            self.customers.append(row)
+            return reply([row])
         if path == '/rest/v1/rpc/jobtracker_is_user_admin':
             return reply(False)
         assert path in ['/rest/v1/jobtracker_repair_orders','/rest/v1/jobtracker_spare_parts'], path
@@ -228,13 +234,13 @@ def run():
         page.locator('.invoice-preview').wait_for(state='detached')
         mock.conflict=True
         mobile_order_action(page,'Edit order')
-        page.get_by_label('Customer name',exact=True).fill('Updated customer')
+        page.get_by_label('Device',exact=True).fill('Updated laptop')
         page.get_by_role('button',name='Save changes',exact=True).click()
         expect(page.locator('dialog [data-error]')).to_contain_text('record changed')
         mock.conflict=False
         page.get_by_role('button',name='Save changes',exact=True).click()
         page.locator('dialog').wait_for(state='detached')
-        expect(records_text(page,'Updated customer')).to_be_visible()
+        expect(records_text(page,'Updated laptop')).to_be_visible()
         mobile_order_action(page,'Order notes')
         page.get_by_label('Add a progress note').fill('Waiting for parts')
         page.get_by_role('button',name='Save note',exact=True).click()
@@ -243,13 +249,24 @@ def run():
         page.locator('.mobile-tab-bar [data-action=add-menu]').click()
         page.get_by_role('button',name='New order',exact=True).click()
         expect(page.get_by_label('Order number',exact=True)).to_have_value('JT0002')
-        for label,value in [('Order number','JT0002'),('Customer name','Jamie'),('Phone','0123456789'),('Device','Phone'),('Issue description','Repair port')]:
+        for label,value in [('Order number','JT0002'),('Customer name','Jamie'),('Device','Phone'),('Issue description','Repair port')]:
             page.get_by_label(label,exact=True).fill(value)
         page.get_by_role('button',name='Add charge').click()
         page.get_by_label('Description',exact=True).fill('Port repair')
         page.get_by_label('Cost (RM)',exact=True).fill('49.90')
+        # A new name has to be added as a customer before the order is saved.
+        page.get_by_role('button',name='Create order',exact=True).click()
+        expect(page.locator('.repair-dialog [data-error]').first).to_contain_text("isn't a saved customer yet")
+        assert not mock.created
+        page.get_by_role('button',name='Add "Jamie" as a new customer',exact=True).click()
+        added=page.locator('.customer-dialog')
+        added.get_by_label('Phone number',exact=True).fill('0123456789')
+        added.get_by_role('button',name='Add customer',exact=True).click()
+        expect(added).to_have_count(0)
         page.get_by_role('button',name='Create order',exact=True).click()
         page.locator('dialog').wait_for(state='detached')
+        assert mock.created[-1]['customer_id']==mock.customers[0]['id']
+        assert mock.created[-1]['phone']=='0123456789'
         assert mock.created[-1]['components_changed']==[{'name':'Port repair','cost':49.9}]
         navigate(page,'parts')
         expect(records_text(page,'PART01')).to_be_visible()
@@ -314,7 +331,8 @@ def run():
         assert mock.avatar and mock.pictures[-1][:2]==b'\xff\xd8'
         expect(page.locator('.home-avatar')).to_be_visible()
         page.locator('.sidebar nav button[data-view=orders][data-status=""]').click()
-        page.locator('#record-list').get_by_role('button',name='View invoice').first.click()
+        page.locator('#record-list .row-menu:visible').first.click()
+        page.locator('dialog').get_by_role('button',name='View invoice',exact=True).click()
         invoice=page.frame_locator('iframe[title="Repair invoice"]')
         expect(invoice.locator('.header')).to_contain_text('1 Test Road')
         expect(invoice.locator('.header')).to_contain_text('0322222222')
@@ -358,7 +376,10 @@ def run():
                 assert not any(call[1].endswith(('jobtracker_repair_orders','jobtracker_spare_parts')) for call in mock.calls)
             elif scenario=='staff':
                 expect(records_text(page,'Alex Tan')).to_be_visible()
+                page.locator('.row-menu:visible').first.click()
+                expect(page.locator('dialog').get_by_role('button',name='Edit order',exact=True)).to_be_visible()
                 assert page.get_by_role('button',name='Delete order',exact=True).count()==0
+                page.locator('dialog').get_by_role('button',name='Close',exact=True).click()
                 page.get_by_role('button',name='Company',exact=True).click()
                 expect(page.get_by_label('Company name',exact=True)).to_be_disabled()
             elif scenario=='multi':
