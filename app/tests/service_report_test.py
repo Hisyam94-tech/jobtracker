@@ -19,7 +19,7 @@ class ReportMock(MockSupabase):
         self.companies[COMPANY]['invoice_template'] = 'service_report_v1'
         self.reports = []
         self.customers = [{'id': CUSTOMER, 'company_id': COMPANY, 'customer_name': 'Alex Tan', 'phone': '0123456789', 'email': None, 'address': '9 Sample Road'}]
-        self.order.update({'customer_id': CUSTOMER, 'customer_address': '9 Sample Road', 'date_received': '2026-10-21', 'end_date': '2026-10-22',
+        self.order.update({'customer_id': CUSTOMER, 'customer_address': '9 Sample Road', 'date_received': '2026-10-21', 'end_date': '2026-10-22', 'status': 'completed',
                            'images': [{'path': f'{COMPANY}/{USER}/{"a" * 32}.png', 'name': 'a.png', 'type': 'image/png', 'size': 68, 'caption': 'Print before'}],
                            'service': {'serial_number': 'SN-1', 'warranty': 'yes', 'diagnostic': '1. Check\n2. Fixed',
                                        'discount': 20, 'technician_name': 'Tech One', 'technician_phone': '0111'},
