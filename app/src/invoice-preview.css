@@ -11,3 +11,14 @@
 .invoice-message{font-size:13px;padding:10px 20px;margin:0;background:#f1f5f9;flex:none}
 .invoice-preview iframe{display:block;width:100%;flex:1;min-height:0;border:0;background:#e8edf2}
 @media(max-width:600px){.invoice-toolbar{padding:12px}.invoice-message{padding:10px 12px}.invoice-preview{width:calc(100vw - 12px);height:94dvh}}
+
+/* Full screen on phones, with a back button and large actions at the bottom. */
+.invoice-toolbar{justify-content:flex-start;flex-wrap:nowrap;background:#fff;color:#171a21;border-bottom:1px solid #e7e9ee}
+.invoice-back{display:flex;flex:none;align-items:center;justify-content:center;width:40px;height:40px;padding:8px;border:0;border-radius:50%;background:#f2f4f7;color:#171a21;cursor:pointer}
+.invoice-back svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.invoice-heading{min-width:0}.invoice-heading small{display:block;margin-top:2px;font-size:13px;color:#667085;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.invoice-message:empty{display:none}
+.invoice-actions{flex:none;gap:10px;padding:12px 16px calc(14px + env(safe-area-inset-bottom));background:#fff;border-top:1px solid #eef0f4}
+.invoice-actions button{flex:1;width:auto;height:52px;gap:8px;border:0;border-radius:16px;background:#f2f4f7;color:#171a21;font:600 15px inherit;font-family:inherit}
+.invoice-actions button[data-action=share]{background:#0b57d0;color:#fff}
+@media(max-width:767px){.invoice-preview{width:100%;height:100vh;height:100dvh;max-height:100dvh;margin:0;border-radius:0}}

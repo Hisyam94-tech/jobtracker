@@ -10,20 +10,20 @@ window.InvoicePreview = (() => {
         dialog.className = 'invoice-preview';
         dialog.setAttribute('aria-labelledby', 'invoice-preview-title');
         dialog.innerHTML = `<div class="invoice-toolbar">
-            <h2 id="invoice-preview-title">Invoice preview</h2>
-            <div class="invoice-actions">
-                <button type="button" data-action="share" aria-label="Share PDF" title="Share PDF" disabled>
-                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 10.5 6.8-4M8.6 13.5l6.8 4"/></svg>
-                </button>
-                <button type="button" data-action="print" aria-label="Print" title="Print" disabled>
-                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 14h12v8H6zM18 12h.01"/></svg>
-                </button>
-                <button type="button" data-action="close" aria-label="Close" title="Close" autofocus>
-                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 6 12 12M18 6 6 18"/></svg>
-                </button>
-            </div>
+            <button type="button" class="invoice-back" data-action="close" aria-label="Close" title="Close" autofocus>
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m15 6-6 6 6 6"/></svg>
+            </button>
+            <div class="invoice-heading"><h2 id="invoice-preview-title">Invoice</h2><small></small></div>
         </div><p class="invoice-message" role="status" aria-live="polite"></p>
-        <iframe title="Repair invoice" sandbox="allow-same-origin allow-scripts allow-modals"></iframe>`;
+        <iframe title="Repair invoice" sandbox="allow-same-origin allow-scripts allow-modals"></iframe>
+        <div class="invoice-actions">
+            <button type="button" data-action="print" aria-label="Print" title="Print" disabled>
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 14h12v8H6zM18 12h.01"/></svg><span>Print</span>
+            </button>
+            <button type="button" data-action="share" aria-label="Share PDF" title="Share PDF" disabled>
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 10.5 6.8-4M8.6 13.5l6.8 4"/></svg><span>Share PDF</span>
+            </button>
+        </div>`;
         const frame = dialog.querySelector('iframe');
         const share = dialog.querySelector('[data-action="share"]');
         const print = dialog.querySelector('[data-action="print"]');
