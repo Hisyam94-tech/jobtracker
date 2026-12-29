@@ -100,3 +100,7 @@ Offline checks: node --test app/tests/unit.test.js app/tests/login.test.js and p
 
 
 Admin-only user creation is implemented in Settings after migration 008 and the new Edge Function are deployed. See [setup, access rules and retry behavior](docs/user-admin.md). Development used mocked requests only; no account or invitation was created.
+
+## Customer address on orders (010)
+
+Run database/010_order_customer_address.sql **before** publishing this frontend; saving a repair order fails without the new columns. Customers now have their own page (sidebar, or the person icon in the mobile header). Picking a saved customer on a repair copies their address onto the order, and the invoice prints it. Existing orders are not backfilled.
