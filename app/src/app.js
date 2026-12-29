@@ -8,11 +8,11 @@ import {RepairImages, mountRepairImages} from './repair-images.js?v=2';
 import {openDateRange} from './date-range.js';
 import {Auth} from './auth.js?v=3';
 import {mountPasskeys, passkeyMessage, passkeyDevice, offerPasskey, markPasskeyOffered} from './passkeys.js?v=2';
-import {Repository} from './data.js?v=8';
+import {Repository} from './data.js?v=9';
 import {avatarUrl, mountPicture, pictureField, removeAvatar} from './avatar.js';
 import {escapeHtml as e, money, icon, iconButton, field, modal, submitForm, showError, statusLabel} from './ui.js';
 import {TEMPLATES, openInvoice} from './invoice.js?v=7';
-import {logo, navigation, homeHtml, listHtml, rowsHtml, reportHtml, summarizeRevenue, reportResultHtml} from './workspace-view.js?v=7';
+import {logo, navigation, homeHtml, listHtml, rowsHtml, reportHtml, summarizeRevenue, reportResultHtml} from './workspace-view.js?v=8';
 
 const root = document.querySelector('#app');
 const state = {context: null, membership: null, view: 'home', rows: [], search: '', status: '', cursors: [null], page: 0, hasNext: false, generation: 0, controller: null};

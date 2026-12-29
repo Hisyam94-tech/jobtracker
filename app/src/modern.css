@@ -82,3 +82,24 @@ dialog,.form-dialog{border-radius:18px}
     .home-page{grid-template-columns:280px minmax(0,1fr);align-items:stretch}
     .home-revenue strong{font-size:48px}
 }
+
+/* Phone order list: slim rows with a status dot. */
+@media(max-width:767px){
+    .workspace .list-panel:has(.order-rows){background:none;border:0;overflow:visible}
+    .workspace .compact-list.order-rows{padding:0 4px 0 14px;background:#fff;border:1px solid #e7e9ee!important;border-radius:18px!important}
+    .workspace .order-rows .order-row{display:flex;align-items:center;gap:2px;border:0;border-radius:0;background:none;border-top:1px solid #eef0f3}
+    .workspace .order-rows .order-row:first-child{border-top:0}
+    .workspace .order-rows .compact-order{display:flex;align-items:center;gap:12px;flex:1;min-width:0;padding:13px 0;border:0;background:none;text-align:left}
+    .order-dot.order-dot{width:10px;height:10px;flex:none;border-radius:50%;background:#98a2b3}
+    .order-dot.status-in-progress{background:#0b57d0}
+    .order-dot.status-completed{background:#1f9a62}
+    .order-dot.status-Pending-Payment{background:#e39b17}
+    .order-dot.status-cancelled{background:#b3261e}
+    .order-copy{flex:1;min-width:0;overflow-wrap:anywhere}
+    .order-copy strong,.order-copy>span,.order-copy small,.order-side strong,.order-side small{display:block}
+    .order-copy strong{font-size:14px;color:#0d1526}
+    .order-copy>span{font-size:12px;color:#475467}
+    .order-copy small,.order-side small{font-size:11px;color:#667085}
+    .order-side{flex:none;max-width:40%;text-align:right}
+    .order-side strong{font-size:14px;color:#0d1526;white-space:nowrap}
+}
