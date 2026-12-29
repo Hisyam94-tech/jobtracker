@@ -3,7 +3,7 @@ import {customersHtml, mountCustomers} from './customers.js';
 import {attachRepairSuggestions} from './repair-controls.js';
 import {RepairImages, mountRepairImages} from './repair-images.js';
 import {openDateRange} from './date-range.js';
-import {Auth} from './auth.js';
+import {Auth} from './auth.js?v=2';
 import {mountPasskeys, passkeyMessage, passkeyDevice} from './passkeys.js';
 import {Repository} from './data.js';
 import {escapeHtml as e, money, icon, iconButton, field, modal, submitForm, showError, statusLabel} from './ui.js';
