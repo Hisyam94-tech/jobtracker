@@ -1,4 +1,4 @@
-import {signaturesDialog, signaturePad} from './signatures.js?v=3';
+import {signaturePad} from './signatures.js?v=4';
 import {discountOf} from './charges.js';
 import {readLogo, readStamp, reportPhoto} from './report-images.js?v=2';
 import {mountUserAdmin} from './user-admin.js?v=5';
@@ -11,7 +11,7 @@ import {mountPasskeys, passkeyMessage, passkeyDevice, offerPasskey, markPasskeyO
 import {Repository} from './data.js?v=6';
 import {avatarUrl, mountPicture, pictureField, removeAvatar} from './avatar.js';
 import {escapeHtml as e, money, icon, iconButton, field, modal, submitForm, showError, statusLabel} from './ui.js';
-import {TEMPLATES, openInvoice} from './invoice.js?v=6';
+import {TEMPLATES, openInvoice} from './invoice.js?v=7';
 import {logo, navigation, homeHtml, listHtml, rowsHtml, reportHtml, summarizeRevenue, reportResultHtml} from './workspace-view.js?v=5';
 
 const root = document.querySelector('#app');
@@ -181,16 +181,11 @@ async function showInvoice(record, current) {
     const generation = state.generation;
     const customer = record.customer_id ? await repository.customerContact(current.id, record.customer_id) : null;
     const service = new RepairImages(auth, record.company_id);
-    const load = async reference => reportPhoto(await service.preview(reference));
     const photos = await Promise.all((record.images || []).map(async reference => {
-        try { return {caption: reference.caption || '', src: await load(reference)}; }
+        try { return {caption: reference.caption || '', src: await reportPhoto(await service.preview(reference))}; }
         catch { return {caption: reference.caption || 'Photo unavailable', src: ''}; }
     }));
-    // A signed report must not print with a signature silently missing.
-    const signatures = {};
-    const signed = record.service?.signatures?.technician;
-    if (signed) signatures.technician = await load(signed);
-    if (generation === state.generation) openInvoice(record, current, {customer, photos, signatures});
+    if (generation === state.generation) openInvoice(record, current, {customer, photos});
 }
 async function openRecord(action, recordId) {
     const generation = state.generation, id = company().id, kind = state.view;
@@ -198,11 +193,6 @@ async function openRecord(action, recordId) {
     if (generation !== state.generation) return;
     if (action === 'detail') orderDetail(record);
     if (action === 'edit') editor(record);
-    if (action === 'sign') signaturesDialog(record, new RepairImages(auth, record.company_id), async service => {
-        if (generation !== state.generation) throw new Error('The workspace changed. Reopen this order.');
-        await repository.save('orders', id, {service}, record);
-        if (generation === state.generation) await loadList();
-    });
     if (action === 'notes') notesDialog(record);
     if (action === 'delete') deleteDialog(record);
     if (action === 'invoice') {
@@ -214,7 +204,7 @@ function orderMenu(recordId) {
     const row = state.rows.find(item => item.id === recordId);
     if (!row) return;
     const choice = (action, name, label) => `<button class="${action === 'delete' ? 'danger' : 'secondary'}" type="button" data-choice="${action}">${icon(name)}${label}</button>`;
-    const dialog = modal(`Order ${row.order_number}`, `<div class="add-menu">${choice('detail', 'eye', 'View order')}${choice('invoice', 'orders', 'View invoice')}${choice('notes', 'note', 'Order notes')}${choice('edit', 'edit', 'Edit order')}${isServiceReport() ? choice('sign', 'note', 'Signature') : ''}${canAdmin() ? choice('delete', 'trash', 'Delete order') : ''}</div>`);
+    const dialog = modal(`Order ${row.order_number}`, `<div class="add-menu">${choice('detail', 'eye', 'View order')}${choice('invoice', 'orders', 'View invoice')}${choice('notes', 'note', 'Order notes')}${choice('edit', 'edit', 'Edit order')}${canAdmin() ? choice('delete', 'trash', 'Delete order') : ''}</div>`);
     dialog.addEventListener('click', event => {
         const action = event.target.closest('[data-choice]')?.dataset.choice;
         if (!action) return;
@@ -298,7 +288,7 @@ function editProfile() {
 function orderDetail(record) {
     if (!Array.isArray(record.components_changed)) throw new Error('This order has invalid component data.');
     const generation = state.generation;
-    const dialog = modal('Order details - ' + record.order_number,`<div class="order-detail"><span class="status status-${e(record.status)}">${e(statusLabel(record.status))}</span><div class="detail-grid"><section><h3>Customer Information</h3><strong>${e(record.customer_name)}</strong><p>${e(record.phone)}</p><p>${e(record.email)}</p><p>${e(record.customer_address)}</p></section><section><h3>Device Information</h3><strong>${e(record.device)}</strong><p>Received: ${e(record.date_received)}</p></section></div><section><h3>Issue Description</h3><p>${e(record.issue)}</p></section><section><h3>Components &amp; charges</h3>${record.components_changed.map(c=>`<div class="charge-line"><span>${e(c.name)}</span><strong>${e(money(c.cost))}</strong></div>`).join('') || '<p>No charges added.</p>'}${discountOf(record) ? `<div class="charge-line"><span>Discount</span><strong>-${e(money(discountOf(record)))}</strong></div>` : ''}</section><section data-repair-images></section><div class="detail-actions"><button class="primary" data-detail="invoice">${icon('orders')}View invoice</button><button class="secondary" data-detail="edit">${icon('edit')}Edit order</button><button class="secondary" data-detail="notes">${icon('eye')}Order notes</button>${isServiceReport() ? `<button class="secondary" data-detail="sign">${icon('note')}Signature</button>` : ''}${canAdmin()?'<button class="danger" data-detail="delete">Delete order</button>':''}</div>${errorBox}</div>`);
+    const dialog = modal('Order details - ' + record.order_number,`<div class="order-detail"><span class="status status-${e(record.status)}">${e(statusLabel(record.status))}</span><div class="detail-grid"><section><h3>Customer Information</h3><strong>${e(record.customer_name)}</strong><p>${e(record.phone)}</p><p>${e(record.email)}</p><p>${e(record.customer_address)}</p></section><section><h3>Device Information</h3><strong>${e(record.device)}</strong><p>Received: ${e(record.date_received)}</p></section></div><section><h3>Issue Description</h3><p>${e(record.issue)}</p></section><section><h3>Components &amp; charges</h3>${record.components_changed.map(c=>`<div class="charge-line"><span>${e(c.name)}</span><strong>${e(money(c.cost))}</strong></div>`).join('') || '<p>No charges added.</p>'}${discountOf(record) ? `<div class="charge-line"><span>Discount</span><strong>-${e(money(discountOf(record)))}</strong></div>` : ''}</section><section data-repair-images></section><div class="detail-actions"><button class="primary" data-detail="invoice">${icon('orders')}View invoice</button><button class="secondary" data-detail="edit">${icon('edit')}Edit order</button><button class="secondary" data-detail="notes">${icon('eye')}Order notes</button>${canAdmin()?'<button class="danger" data-detail="delete">Delete order</button>':''}</div>${errorBox}</div>`);
     mountRepairImages(dialog.querySelector('[data-repair-images]'), dialog, new RepairImages(auth, record.company_id), record.images, false);
     dialog.addEventListener('click', async event => {
         const button = event.target.closest('[data-detail]');
@@ -313,7 +303,6 @@ function orderDetail(record) {
                 dialog.close();
                 if (button.dataset.detail === 'edit') editor(record);
                 if (button.dataset.detail === 'notes') notesDialog(record);
-                if (button.dataset.detail === 'sign') await openRecord('sign', record.id);
                 if (button.dataset.detail === 'delete') deleteDialog(record);
             }
         } catch (error) { showError(dialog,error.message); }
@@ -324,7 +313,7 @@ function orderDetail(record) {
 function reportSettings(current) {
     const details = current.report_details || {};
     const saved = (key, label) => details[key] ? `<div class="signed"><img src="${e(details[key])}" alt="${label}"><label class="checkbox"><input type="checkbox" name="remove_${key}" value="1"> Remove</label></div>` : '';
-    return `<div class="report-settings" data-report-settings ${current.invoice_template === 'service_report_v1' ? '' : 'hidden'}><h3>Service report details</h3><label class="field"><span>Logo</span><input type="file" name="logo_file" accept="image/png,image/jpeg,image/webp"></label>${details.logo ? `<img class="report-logo" src="${e(details.logo)}" alt="Current logo"><label class="checkbox"><input type="checkbox" name="remove_logo" value="1"> Remove logo</label>` : ''}${field('Registration number', 'registration_number', details.registration_number, {max: 60})}${field('Line under the company name', 'subtitle', details.subtitle, {max: 150})}<label class="field"><span>Remarks</span><textarea name="remarks" rows="3" maxlength="1000">${e(details.remarks)}</textarea></label>${field('Bank name', 'bank_name', details.bank_name, {max: 80})}${field('Account name', 'bank_account_name', details.bank_account_name, {max: 120})}${field('Account number', 'bank_account_number', details.bank_account_number, {max: 40})}<div class="signature-field"><h3>Our signature</h3><p class="muted small">Printed on every report unless the job has its own technician signature.</p>${saved('signature', 'Saved signature')}<canvas width="600" height="220" data-company-pad aria-label="Our signature drawing area"></canvas><button type="button" class="text-button" data-action="clear-company-pad">Clear</button></div><div class="signature-field"><h3>Company stamp</h3>${saved('stamp', 'Saved stamp')}<label class="field"><span>Photo of the stamp</span><input type="file" name="stamp_file" accept="image/png,image/jpeg,image/webp"></label></div></div>`;
+    return `<div class="report-settings" data-report-settings ${current.invoice_template === 'service_report_v1' ? '' : 'hidden'}><h3>Service report details</h3><label class="field"><span>Logo</span><input type="file" name="logo_file" accept="image/png,image/jpeg,image/webp"></label>${details.logo ? `<img class="report-logo" src="${e(details.logo)}" alt="Current logo"><label class="checkbox"><input type="checkbox" name="remove_logo" value="1"> Remove logo</label>` : ''}${field('Registration number', 'registration_number', details.registration_number, {max: 60})}${field('Line under the company name', 'subtitle', details.subtitle, {max: 150})}<label class="field"><span>Remarks</span><textarea name="remarks" rows="3" maxlength="1000">${e(details.remarks)}</textarea></label>${field('Bank name', 'bank_name', details.bank_name, {max: 80})}${field('Account name', 'bank_account_name', details.bank_account_name, {max: 120})}${field('Account number', 'bank_account_number', details.bank_account_number, {max: 40})}<div class="signature-field"><h3>Our signature</h3><p class="muted small">Printed on every report.</p>${saved('signature', 'Saved signature')}<canvas width="600" height="220" data-company-pad aria-label="Our signature drawing area"></canvas><button type="button" class="text-button" data-action="clear-company-pad">Clear</button></div><div class="signature-field"><h3>Company stamp</h3>${saved('stamp', 'Saved stamp')}<label class="field"><span>Photo of the stamp</span><input type="file" name="stamp_file" accept="image/png,image/jpeg,image/webp"></label></div></div>`;
 }
 async function reportDetails(form, current) {
     const before = current.report_details || {};

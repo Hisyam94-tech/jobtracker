@@ -12,7 +12,7 @@ function clock(value) {
 }
 const pair = (label, value) => value ? `<div class="pair"><b>${label}:</b><span>${lines(value)}</span></div>` : '';
 
-export function serviceReportHtml(order, company, {customer = null, photos = [], signatures = {}} = {}) {
+export function serviceReportHtml(order, company, {customer = null, photos = []} = {}) {
     const details = company.report_details || {}, service = order.service || {};
     const logo = /^data:image\/(png|jpeg);base64,[A-Za-z0-9+\/=]+$/.test(details.logo || '') ? details.logo : '';
     const items = order.components_changed.map(item => {
@@ -26,9 +26,7 @@ export function serviceReportHtml(order, company, {customer = null, photos = [],
     const duration = [clock(service.job_start), clock(service.job_end)].filter(Boolean).join(' - ');
     const bank = [details.bank_name, details.bank_account_name, details.bank_account_number].filter(Boolean);
     const shots = photos.filter(photo => !photo.src || /^data:image\/jpeg;base64,/.test(photo.src));
-    const picture = (key, kind) => /^data:image\/jpeg;base64,/.test(signatures[key] || '') ? `<img class="${kind}" src="${signatures[key]}" alt="">` : '';
-    const signedOn = key => service.signatures?.[key]?.signed_at ? `<br>Signed ${e(new Date(service.signatures[key].signed_at).toLocaleDateString('en-GB', {day: '2-digit', month: 'short', year: 'numeric'}))}` : '';
-    // The company's saved signature and stamp; a job's own technician signature wins.
+    // The company's saved signature and stamp.
     const stored = (key, kind) => /^data:image\/(png|jpeg);base64,[A-Za-z0-9+\/=]+$/.test(details[key] || '') ? `<img class="${kind}" src="${details[key]}" alt="">` : '';
     return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Service report ${e(order.order_number)}</title><style>
 *{box-sizing:border-box}body{margin:0;background:#d6d8db;padding:24px;font:12px/1.55 Arial,sans-serif;color:#111}.page{max-width:760px;margin:auto;background:#fff;padding:28px 32px;overflow-wrap:anywhere}
@@ -38,7 +36,7 @@ h2{background:#e0e1e3;text-align:center;font-size:12px;text-transform:uppercase;
 table{width:100%;border-collapse:collapse}th,td{border:1px solid #777;padding:5px 8px;vertical-align:top}th{text-align:center}.num{text-align:center;width:44px}.money{text-align:right;white-space:nowrap;width:104px}.machine td{text-align:center}
 .box{border:1px solid #777;padding:10px 12px;margin-top:12px;min-height:90px}.box b{display:block;margin-bottom:8px}
 .grand-total{display:flex;justify-content:flex-end;gap:24px;font-weight:bold;font-size:13px;padding:7px 8px}
-.signatures{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);margin-top:14px}.ink{height:80px;display:flex;align-items:flex-end;gap:10px;border-bottom:1px solid #777;margin-bottom:4px}.ink img{min-width:0;max-height:76px;object-fit:contain}.ink .sign{max-width:65%}.ink .stamp{max-width:45%}
+.certify{max-width:260px;margin:10px 0 0}.signatures{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:40px;margin-top:14px}.ink{height:80px;display:flex;align-items:flex-end;gap:10px;border-bottom:1px solid #777;margin-bottom:4px}.ink img{min-width:0;max-height:76px;object-fit:contain}.ink .sign{max-width:65%}.ink .stamp{max-width:45%}
 .remarks{max-width:330px;border:1px solid #ddd;padding:10px 12px;margin-top:22px}.remarks p{margin:8px 0 0}
 .photos{display:grid;grid-template-columns:1fr 1fr;gap:12px}.photos figure{margin:0;border:1px solid #777;padding:8px;break-inside:avoid}.photos img{display:block;width:100%;height:210px;object-fit:contain;margin-bottom:6px}
 @media screen and (max-width:600px){body{padding:8px}.page{padding:16px 12px}h2{margin-left:-12px;margin-right:-12px}.head{flex-direction:column;align-items:stretch}.details{grid-template-columns:1fr}th,td{padding:4px}.money{width:auto}}
@@ -52,7 +50,8 @@ table{width:100%;border-collapse:collapse}th,td{border:1px solid #777;padding:5p
 <h2>Movement of parts</h2>
 <table><thead><tr><th>Item</th><th>Description</th><th>Qty</th><th>Unit price (RM)</th><th>Amount (RM)</th></tr></thead><tbody>${rows || '<tr><td colspan="5">No charges recorded</td></tr>'}</tbody></table>
 <div class="grand-total"><span>TOTAL</span><span>RM ${amount(orderTotal(order))}</span></div>
-<div class="signatures info-box"><div><div class="ink">${picture('technician', 'sign') || stored('signature', 'sign')}${stored('stamp', 'stamp')}</div>Technician's signature<br><b>${e(service.technician_name)}</b>${service.technician_phone ? ` (${e(service.technician_phone)})` : ''}${signedOn('technician')}</div></div>
+<p class="certify">Certified that the service has been satisfactory, complete and goods returned in good condition.</p>
+<div class="signatures info-box"><div><div class="ink"></div>Customer's stamp &amp; signature</div><div><div class="ink">${stored('signature', 'sign')}${stored('stamp', 'stamp')}</div>Technician's signature<br><b>${e(service.technician_name)}</b>${service.technician_phone ? ` (${e(service.technician_phone)})` : ''}</div></div>
 ${details.remarks || bank.length ? `<div class="remarks info-box"><b>REMARKS</b>${details.remarks ? `<p>${lines(details.remarks)}</p>` : ''}${bank.length ? `<p>${bank.map(e).join('<br>')}</p>` : ''}</div>` : ''}
 ${shots.length ? `<h2>Photo evidence</h2><div class="photos">${shots.map(photo => `<figure class="info-box">${photo.src ? `<img src="${photo.src}" alt="">` : ''}<figcaption>${e(photo.caption)}</figcaption></figure>`).join('')}</div>` : ''}
 </main></body></html>`;
