@@ -1,4 +1,4 @@
-import {signaturesDialog, signaturePad} from './signatures.js?v=2';
+import {signaturesDialog, signaturePad} from './signatures.js?v=3';
 import {discountOf} from './charges.js';
 import {readLogo, readStamp, reportPhoto} from './report-images.js?v=2';
 import {mountUserAdmin} from './user-admin.js?v=5';
@@ -11,7 +11,7 @@ import {mountPasskeys, passkeyMessage, passkeyDevice, offerPasskey, markPasskeyO
 import {Repository} from './data.js?v=6';
 import {avatarUrl, mountPicture, pictureField, removeAvatar} from './avatar.js';
 import {escapeHtml as e, money, icon, iconButton, field, modal, submitForm, showError, statusLabel} from './ui.js';
-import {TEMPLATES, openInvoice} from './invoice.js?v=5';
+import {TEMPLATES, openInvoice} from './invoice.js?v=6';
 import {logo, navigation, homeHtml, listHtml, rowsHtml, reportHtml, summarizeRevenue, reportResultHtml} from './workspace-view.js?v=5';
 
 const root = document.querySelector('#app');
@@ -188,7 +188,8 @@ async function showInvoice(record, current) {
     }));
     // A signed report must not print with a signature silently missing.
     const signatures = {};
-    for (const [key, reference] of Object.entries(record.service?.signatures || {})) signatures[key] = await load(reference);
+    const signed = record.service?.signatures?.technician;
+    if (signed) signatures.technician = await load(signed);
     if (generation === state.generation) openInvoice(record, current, {customer, photos, signatures});
 }
 async function openRecord(action, recordId) {
@@ -213,7 +214,7 @@ function orderMenu(recordId) {
     const row = state.rows.find(item => item.id === recordId);
     if (!row) return;
     const choice = (action, name, label) => `<button class="${action === 'delete' ? 'danger' : 'secondary'}" type="button" data-choice="${action}">${icon(name)}${label}</button>`;
-    const dialog = modal(`Order ${row.order_number}`, `<div class="add-menu">${choice('detail', 'eye', 'View order')}${choice('invoice', 'orders', 'View invoice')}${choice('notes', 'note', 'Order notes')}${choice('edit', 'edit', 'Edit order')}${isServiceReport() ? choice('sign', 'note', 'Signatures') : ''}${canAdmin() ? choice('delete', 'trash', 'Delete order') : ''}</div>`);
+    const dialog = modal(`Order ${row.order_number}`, `<div class="add-menu">${choice('detail', 'eye', 'View order')}${choice('invoice', 'orders', 'View invoice')}${choice('notes', 'note', 'Order notes')}${choice('edit', 'edit', 'Edit order')}${isServiceReport() ? choice('sign', 'note', 'Signature') : ''}${canAdmin() ? choice('delete', 'trash', 'Delete order') : ''}</div>`);
     dialog.addEventListener('click', event => {
         const action = event.target.closest('[data-choice]')?.dataset.choice;
         if (!action) return;
@@ -297,7 +298,7 @@ function editProfile() {
 function orderDetail(record) {
     if (!Array.isArray(record.components_changed)) throw new Error('This order has invalid component data.');
     const generation = state.generation;
-    const dialog = modal('Order details - ' + record.order_number,`<div class="order-detail"><span class="status status-${e(record.status)}">${e(statusLabel(record.status))}</span><div class="detail-grid"><section><h3>Customer Information</h3><strong>${e(record.customer_name)}</strong><p>${e(record.phone)}</p><p>${e(record.email)}</p><p>${e(record.customer_address)}</p></section><section><h3>Device Information</h3><strong>${e(record.device)}</strong><p>Received: ${e(record.date_received)}</p></section></div><section><h3>Issue Description</h3><p>${e(record.issue)}</p></section><section><h3>Components &amp; charges</h3>${record.components_changed.map(c=>`<div class="charge-line"><span>${e(c.name)}</span><strong>${e(money(c.cost))}</strong></div>`).join('') || '<p>No charges added.</p>'}${discountOf(record) ? `<div class="charge-line"><span>Discount</span><strong>-${e(money(discountOf(record)))}</strong></div>` : ''}</section><section data-repair-images></section><div class="detail-actions"><button class="primary" data-detail="invoice">${icon('orders')}View invoice</button><button class="secondary" data-detail="edit">${icon('edit')}Edit order</button><button class="secondary" data-detail="notes">${icon('eye')}Order notes</button>${isServiceReport() ? `<button class="secondary" data-detail="sign">${icon('note')}Signatures</button>` : ''}${canAdmin()?'<button class="danger" data-detail="delete">Delete order</button>':''}</div>${errorBox}</div>`);
+    const dialog = modal('Order details - ' + record.order_number,`<div class="order-detail"><span class="status status-${e(record.status)}">${e(statusLabel(record.status))}</span><div class="detail-grid"><section><h3>Customer Information</h3><strong>${e(record.customer_name)}</strong><p>${e(record.phone)}</p><p>${e(record.email)}</p><p>${e(record.customer_address)}</p></section><section><h3>Device Information</h3><strong>${e(record.device)}</strong><p>Received: ${e(record.date_received)}</p></section></div><section><h3>Issue Description</h3><p>${e(record.issue)}</p></section><section><h3>Components &amp; charges</h3>${record.components_changed.map(c=>`<div class="charge-line"><span>${e(c.name)}</span><strong>${e(money(c.cost))}</strong></div>`).join('') || '<p>No charges added.</p>'}${discountOf(record) ? `<div class="charge-line"><span>Discount</span><strong>-${e(money(discountOf(record)))}</strong></div>` : ''}</section><section data-repair-images></section><div class="detail-actions"><button class="primary" data-detail="invoice">${icon('orders')}View invoice</button><button class="secondary" data-detail="edit">${icon('edit')}Edit order</button><button class="secondary" data-detail="notes">${icon('eye')}Order notes</button>${isServiceReport() ? `<button class="secondary" data-detail="sign">${icon('note')}Signature</button>` : ''}${canAdmin()?'<button class="danger" data-detail="delete">Delete order</button>':''}</div>${errorBox}</div>`);
     mountRepairImages(dialog.querySelector('[data-repair-images]'), dialog, new RepairImages(auth, record.company_id), record.images, false);
     dialog.addEventListener('click', async event => {
         const button = event.target.closest('[data-detail]');

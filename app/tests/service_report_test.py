@@ -120,30 +120,30 @@ def run():
 
             # Sign with the pointer, add a stamp photo, and see both on the report.
             page.locator('.row-menu:visible').first.click()
-            page.locator('dialog').get_by_role('button', name='Signatures', exact=True).click()
+            page.locator('dialog').get_by_role('button', name='Signature', exact=True).click()
             signing = page.locator('.signature-dialog')
-            page.get_by_role('button', name='Save signatures', exact=True).click()
+            page.get_by_role('button', name='Save signature', exact=True).click()
             expect(signing.locator('[data-error]')).to_contain_text('first')
-            for key in ['customer', 'technician']:
-                pad = signing.locator(f'[data-pad={key}]')
-                pad.scroll_into_view_if_needed()
-                box = pad.bounding_box()
-                page.mouse.move(box['x'] + 30, box['y'] + box['height'] * .6)
-                page.mouse.down()
-                for step in range(1, 9):
-                    page.mouse.move(box['x'] + 30 + step * 28, box['y'] + box['height'] * (.3 if step % 2 else .7))
-                page.mouse.up()
-            signing.locator('[name=stamp]').set_input_files({'name': 'stamp.png', 'mimeType': 'image/png', 'buffer': PNG})
+            expect(signing.locator('canvas')).to_have_count(1)
+            expect(signing.locator('input[type=file]')).to_have_count(0)
+            pad = signing.locator('[data-pad]')
+            box = pad.bounding_box()
+            page.mouse.move(box['x'] + 30, box['y'] + box['height'] * .6)
+            page.mouse.down()
+            for step in range(1, 9):
+                page.mouse.move(box['x'] + 30 + step * 28, box['y'] + box['height'] * (.3 if step % 2 else .7))
+            page.mouse.up()
             assert signing.locator('.dialog-body').evaluate('el => el.scrollWidth <= el.clientWidth + 1')
             page.screenshot(path=str(Path(__file__).parent / 'signatures.png'))
-            page.get_by_role('button', name='Save signatures', exact=True).click()
+            page.get_by_role('button', name='Save signature', exact=True).click()
             expect(signing).to_have_count(0)
-            assert sorted(kind for _, kind in mock.uploads) == ['image/jpeg', 'image/png', 'image/png'], mock.uploads
-            assert set(mock.order['service']['signatures']) == {'customer', 'stamp', 'technician'}
+            assert [kind for _, kind in mock.uploads] == ['image/png'], mock.uploads
+            assert set(mock.order['service']['signatures']) == {'technician'}
             assert mock.order['service']['serial_number'] == 'SN-1'
             page.locator('.row-menu:visible').first.click()
             page.locator('dialog').get_by_role('button', name='View invoice', exact=True).click()
-            expect(report.locator('.ink img')).to_have_count(4)
+            expect(report.locator('.ink img')).to_have_count(2)
+            expect(report.locator('body')).not_to_contain_text("Customer's stamp")
             # The drawn signature, not a blank picture, reaches the report.
             assert report.locator('.ink img.sign').first.evaluate('''image => {
                 const canvas = document.createElement('canvas'); canvas.width = image.naturalWidth; canvas.height = image.naturalHeight;
@@ -158,9 +158,9 @@ def run():
 
             # Tapping the order card offers signing too.
             page.locator('.compact-order').first.click()
-            page.locator('dialog').get_by_role('button', name='Signatures', exact=True).click()
+            page.locator('dialog').get_by_role('button', name='Signature', exact=True).click()
             expect(page.locator('.signature-dialog')).to_be_visible()
-            expect(page.locator('.signed img')).to_have_count(3)
+            expect(page.locator('.signature-dialog .signed img')).to_have_count(1)
             page.locator('.signature-dialog [data-cancel]').click()
 
             page.locator('.mobile-tab-bar [data-action=add-menu]').click()
