@@ -65,6 +65,8 @@ The details screen keeps returning until every field is filled in.
 
 Run `database/012_own_company_invites.sql` to let the admin invite users who create their own company, with separate orders, parts and customers.
 
+Run `database/013_profile_pictures.sql` for optional profile pictures. They are private to each user and shrunk to 256px in the browser before upload.
+
 ## Scope and operational limits
 
 Existing-user role/removal management, automatic order numbering, stock-consumption transactions, long-range revenue aggregation and immutable issued-invoice history are not implemented in this version. Invoices currently include customer, order and charge details, not photos or business addresses/tax fields that have not been designed.

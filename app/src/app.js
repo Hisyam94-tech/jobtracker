@@ -5,14 +5,15 @@ import {RepairImages, mountRepairImages} from './repair-images.js';
 import {openDateRange} from './date-range.js';
 import {Auth} from './auth.js?v=3';
 import {mountPasskeys, passkeyMessage, passkeyDevice, offerPasskey, markPasskeyOffered} from './passkeys.js?v=2';
-import {Repository} from './data.js?v=2';
+import {Repository} from './data.js?v=3';
+import {avatarUrl, mountPicture, pictureField, removeAvatar} from './avatar.js';
 import {escapeHtml as e, money, icon, iconButton, field, modal, submitForm, showError, statusLabel} from './ui.js';
 import {TEMPLATES, openInvoice} from './invoice.js?v=2';
 import {logo, navigation, homeHtml, listHtml, rowsHtml, reportHtml, summarizeRevenue, reportResultHtml} from './workspace-view.js';
 
 const root = document.querySelector('#app');
 const state = {context: null, membership: null, view: 'home', rows: [], search: '', status: '', cursors: [null], page: 0, hasNext: false, generation: 0, controller: null};
-let auth, repository, disposeCustomers, disposeUserAdmin, disposePasskeys;
+let auth, repository, uploadPicture, disposeCustomers, disposeUserAdmin, disposePasskeys;
 const errorBox = '<p class="error" data-error role="alert" hidden></p>';
 const workspaceLoader = '<div class="workspace-loader" role="status" aria-label="Loading JobTracker"><img src="./src/assets/jobtracker.png" alt="" width="64" height="64"><span class="workspace-loader-spinner" aria-hidden="true"></span></div>';
 const brand = `${logo}<span>JobTracker</span>`;
@@ -63,14 +64,24 @@ function contactFields(current = {}) {
 const contactValues = values => ({phone: values.business_phone.trim(), email: values.business_email.trim(), address: values.business_address.trim()});
 function profileFields() {
     const profile = state.context.profile;
-    return `${field('Your name', 'name', profile?.display_name || '', {required: true, max: 100, autocomplete: 'name'})}${field('Your phone', 'phone', profile?.phone || '', {required: true, type: 'tel', max: 40, autocomplete: 'tel'})}`;
+    return `${pictureField()}${field('Your name', 'name', profile?.display_name || '', {required: true, max: 100, autocomplete: 'name'})}${field('Your phone', 'phone', profile?.phone || '', {required: true, type: 'tel', max: 40, autocomplete: 'tel'})}`;
 }
 // Shown to members whose details are incomplete.
 function welcome() {
-    authLayout(`<h1>Check your details</h1><form data-form="welcome">${errorBox}<fieldset>${profileFields()}${canAdmin() ? `<h2 class="setup-heading">Business details</h2><p class="muted small">These appear on your invoices.</p>${field('Company name', 'company', company().name, {required: true, max: 150, autocomplete: 'organization'})}${contactFields(company())}` : ''}<button class="primary full" type="submit">Save and continue</button></fieldset></form><button class="text-button back-link" data-action="logout">Sign out</button>`);
+    authLayout(`<h1>Check your details</h1><form data-form="welcome">${errorBox}<fieldset>${profileFields()}${canAdmin() ? `<h2 class="setup-heading">Business details</h2><p class="muted small">These appear on your invoices.</p>${field('Company name', 'company', '', {required: true, max: 150, autocomplete: 'organization'})}${contactFields(company())}` : ''}<button class="primary full" type="submit">Save and continue</button></fieldset></form><button class="text-button back-link" data-action="logout">Sign out</button>`);
+    mountSetupPicture();
 }
+async function savePicture() {
+    const path = await uploadPicture();
+    if (!path) return;
+    const previous = state.context.profile?.avatar_path;
+    state.context.profile = await repository.updateAvatar(auth.session.user.id, path);
+    await removeAvatar(auth, previous);
+}
+function mountSetupPicture() { uploadPicture = mountPicture(root, auth, state.context.profile?.avatar_path); }
 function setup() {
     authLayout(`<h1>Set up your company</h1><p class="muted intro">You will be the owner of this company.</p><form data-form="setup">${errorBox}<fieldset>${profileFields()}${field('Company name', 'company', '', {required: true, max: 150, autocomplete: 'organization'})}<label class="field"><span>Invoice style</span><select name="template" required><option value="">Choose an invoice style</option>${templateOptions('')}</select></label>${contactFields()}<button class="primary full" type="submit">Create company ${icon('arrow')}</button></fieldset></form><p class="access-note">Joining an existing team? Ask its administrator to assign your account before continuing.</p><button class="text-button" data-action="logout">Sign out</button>`);
+    mountSetupPicture();
 }
 function blocked() {
     authLayout(`<h1>Your workspace is unavailable</h1><p class="muted intro">Your company or membership may be suspended. Ask your administrator to check your access.</p>${errorBox}<button class="primary full" data-action="retry-context">Check access again</button><button class="text-button back-link" data-action="logout">Sign out</button>`);
@@ -128,7 +139,16 @@ function renderWorkspace() {
         disposeUserAdmin = mountUserAdmin(root.querySelector('[data-user-management]'), repository);
         disposePasskeys = mountPasskeys(root.querySelector('[data-passkeys]'), auth);
     }
+    if (state.view === 'home') showHomePicture();
     root.querySelector('#company-select').onchange = event => selectCompany(event.target.value);
+}
+async function showHomePicture() {
+    // Loading the overview bumps state.generation, so track the heading itself.
+    const heading = root.querySelector('.home-heading');
+    const url = await avatarUrl(auth, state.context.profile?.avatar_path).catch(() => '');
+    if (!url || !heading?.isConnected) return;
+    const image = new Image(); image.src = url; image.alt = ''; image.className = 'home-avatar';
+    heading.prepend(image);
 }
 function loadView() {
     if (state.view === 'home') return loadOverview();
@@ -179,14 +199,18 @@ function reportRangeDialog() {
 function editProfile() {
     const generation = state.generation;
     const profile = state.context.profile;
-    const dialog = modal('Edit profile',`<form>${errorBox}<fieldset>${field('Your name','display_name',profile?.display_name,{required:true,max:100,autocomplete:'name'})}${field('Phone','phone',profile?.phone,{required:true,type:'tel',max:40,autocomplete:'tel'})}<button class="primary" type="submit">Save profile</button></fieldset></form>`);
+    const dialog = modal('Edit profile',`<form>${errorBox}<fieldset>${pictureField()}${field('Your name','display_name',profile?.display_name,{required:true,max:100,autocomplete:'name'})}${field('Phone','phone',profile?.phone,{required:true,type:'tel',max:40,autocomplete:'tel'})}<button class="primary" type="submit">Save profile</button></fieldset></form>`);
     const form = dialog.querySelector('form');
+    uploadPicture = mountPicture(form, auth, profile?.avatar_path);
     form.onsubmit = event => { event.preventDefault(); submitForm(form, async () => {
         const name = form.elements.display_name.value.trim();
         if (!name) throw new Error('Enter your name.');
         const updated = await repository.updateProfile(auth.session.user.id,name,profile.updated_at,form.elements.phone.value.trim()||null);
         if (generation !== state.generation) return;
-        state.context.profile = updated; dialog.close(); renderWorkspace(); loadView();
+        state.context.profile = updated;
+        await savePicture();
+        if (generation !== state.generation) return;
+        dialog.close(); renderWorkspace(); loadView();
     }); };
 }
 function orderDetail(record) {
@@ -381,6 +405,7 @@ root.addEventListener('submit', event => {
                 try {
                     await repository.updateCompanyContact(id, contactValues(values));
                     await repository.completeSetup(values.name.trim(), values.phone.trim());
+                    await savePicture();
                 } catch { /* handled by the first-login screen */ }
                 await loadContext(id);
                 if (state.membership && !needsSetup()) offerPasskey(auth);
@@ -397,6 +422,7 @@ root.addEventListener('submit', event => {
                     }
                     await repository.updateCompanyContact(id, contactValues(values));
                 }
+                await savePicture();
                 await repository.completeSetup(values.name.trim(), values.phone.trim());
                 await loadContext(id);
                 if (state.membership && !needsSetup()) offerPasskey(auth);
