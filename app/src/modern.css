@@ -66,5 +66,17 @@ dialog,.form-dialog{border-radius:18px}
     .workspace .home-metric:first-child,.workspace .home-metric-revenue,.home-metric-label svg{display:none}
     .workspace .order-status-filters{width:100%}
     .list-toolbar [data-action=refresh]{display:none}
-    .mobile-tab-bar button.new-order-tab .tab-icon-wrap{width:52px;height:52px;margin-top:-22px;border-radius:18px;background:#0b57d0;color:#fff;box-shadow:0 8px 18px #0b57d055}
+}
+
+/* Phone tab bar: a floating dock. */
+@media(max-width:767px){
+    .workspace .main-panel{padding-bottom:calc(104px + env(safe-area-inset-bottom))}
+    .workspace .mobile-tab-bar{left:14px;right:14px;bottom:calc(10px + env(safe-area-inset-bottom));width:auto;height:68px;min-height:0;padding:6px;align-items:center;border:1px solid #e7e9ee;border-radius:24px;background:#fff;box-shadow:0 12px 32px #0d152626}
+    .workspace .mobile-tab-bar button{min-height:0;height:54px;padding:4px 0;border-radius:18px;background:transparent;color:#667085;font-size:11px;font-weight:600}
+    .workspace .mobile-tab-bar button.active{background:#e8f0fd;color:#0b57d0}
+    .workspace .mobile-tab-bar .tab-icon-surface{display:none}
+    .workspace .mobile-tab-bar button .tab-icon-wrap,.workspace .mobile-tab-bar button.active .tab-icon-wrap{width:auto;height:auto;margin:0;background:transparent;box-shadow:none}
+    .workspace .mobile-tab-bar button.new-order-tab .tab-icon-wrap{width:48px;height:48px;border-radius:16px;background:#0b57d0;color:#fff}
+    /* The plus stands alone; its name stays for screen readers. */
+    .workspace .mobile-tab-bar button.new-order-tab>span:last-child{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 }
