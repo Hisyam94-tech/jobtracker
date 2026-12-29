@@ -120,6 +120,7 @@ def run():
             expect(page.get_by_role('heading', name='Overview')).to_be_visible()
             expect(offer).to_have_count(0)
             page.get_by_role('button', name='Company settings', exact=True).click()
+            page.get_by_role('tab', name='My account').click()
             expect(page.locator('.passkey-list strong')).to_have_count(1)
             assert mock.passkeys[0]['friendly_name']
             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
@@ -127,6 +128,7 @@ def run():
             button.click()
             expect(page.get_by_role('heading', name='Overview')).to_be_visible()
             page.get_by_role('button', name='Company settings', exact=True).click()
+            page.get_by_role('tab', name='My account').click()
             page.locator('.passkey-list').get_by_role('button', name='Remove').click()
             page.get_by_role('button', name='Remove passkey').click()
             expect(page.get_by_text('No passkeys yet.')).to_be_visible()
@@ -144,6 +146,7 @@ def run():
         page.get_by_label('Password', exact=True).fill('correct-password')
         page.get_by_role('button', name='Sign in', exact=True).click()
         page.locator('.sidebar nav button[data-view=settings]').click()
+        page.get_by_role('tab', name='My account').click()
         expect(page.get_by_text('No passkeys yet.')).to_be_visible()
         expect(page.get_by_role('button', name='Add a passkey on this device')).to_have_count(0)
         context.close()

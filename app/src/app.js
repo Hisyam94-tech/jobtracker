@@ -1,4 +1,4 @@
-import {mountUserAdmin} from './user-admin.js?v=2';
+import {mountUserAdmin} from './user-admin.js?v=3';
 import {customersHtml, mountCustomers} from './customers.js';
 import {attachRepairSuggestions} from './repair-controls.js';
 import {RepairImages, mountRepairImages} from './repair-images.js';
@@ -117,7 +117,7 @@ function selectCompany(id) {
     const membership = state.context.memberships.find(m => m.company_id === id && m.status === 'active' && m.company?.status === 'active');
     if (!membership) throw new Error('Company access is unavailable.');
     cancelWork();
-    Object.assign(state, {membership, view: 'home', search: '', status: '', page: 0, cursors: [null], rows: [], reportRange: null});
+    Object.assign(state, {membership, view: 'home', settingsTab: 'company', search: '', status: '', page: 0, cursors: [null], rows: [], reportRange: null});
     if (needsSetup()) return welcome();
     renderWorkspace();
     loadView();
@@ -136,7 +136,8 @@ function renderWorkspace() {
     root.innerHTML = `<div class="workspace">${navigation(state.view,state.status)}<section class="main-panel main-content"><header class="topbar"><button class="header-home" data-action="navigate" data-view="home" aria-label="Go to Home">${logo}</button><strong>JOBTRACKER</strong><div class="header-actions"><button class="header-settings" data-action="navigate" data-view="settings" aria-label="Company settings">${icon('settings')}</button></div></header><div class="company-strip"><label class="sr-only" for="company-select">Company</label><select id="company-select">${memberships.map(m=>`<option value="${e(m.company_id)}" ${m.company_id===company().id?'selected':''}>${e(m.company.name)}</option>`).join('')}</select>${iconButton('logout','logout','Sign out')}</div><div class="page-content">${errorBox}<div id="workspace-content" class="view-${state.view}">${content}</div></div></section></div>`;
     if (state.view === 'customers') disposeCustomers = mountCustomers(root.querySelector('.customer-settings'), repository, company().id);
     if (state.view === 'settings') {
-        disposeUserAdmin = mountUserAdmin(root.querySelector('[data-user-management]'), repository);
+        const usersTab = root.querySelector('[data-tab=users]');
+        disposeUserAdmin = mountUserAdmin(root.querySelector('[data-user-management]'), repository, () => { usersTab.hidden = false; });
         disposePasskeys = mountPasskeys(root.querySelector('[data-passkeys]'), auth);
     }
     if (state.view === 'home') showHomePicture();
@@ -266,7 +267,15 @@ function orderDetail(record) {
 }
 function settingsHtml() {
     const current = company();
-    return `<section class="settings-panel"><div class="settings-title"><div><h2>Company profile</h2></div></div><form data-form="company">${errorBox}<fieldset ${canAdmin() ? '' : 'disabled'}>${field('Company name', 'name', current.name, {required: true, max: 150})}<label class="field"><span>Invoice style</span><select name="template" required><option value="">Choose an invoice style</option>${templateOptions(current.invoice_template)}</select></label>${contactFields(current)}${canAdmin() ? '<button class="primary" type="submit">Save company details</button>' : ''}</fieldset><p class="notice" data-notice role="status" hidden></p></form>${canAdmin() ? '' : '<p class="access-note">An owner or administrator can edit company details.</p>'}<div data-user-management></div><div class="settings-divider"></div><h3>Your account</h3><p class="muted">${e(auth.session.user.email)}</p><button class="secondary" data-action="change-password">Change password</button><div class="settings-divider"></div><h3>Passkeys</h3><div data-passkeys></div></section>`;
+    const active = state.settingsTab || 'company';
+    const tab = (id, label, hidden = false) => `<button type="button" role="tab" id="settings-tab-${id}" aria-controls="settings-panel-${id}" aria-selected="${active === id}" data-action="settings-tab" data-tab="${id}" ${hidden ? 'hidden' : ''}>${label}</button>`;
+    const panel = (id, content) => `<div role="tabpanel" id="settings-panel-${id}" aria-labelledby="settings-tab-${id}" data-settings-panel="${id}" ${active === id ? '' : 'hidden'}>${content}</div>`;
+    return `<section class="settings-panel"><div class="settings-title"><div><h2>Settings</h2></div></div><div class="settings-tabs" role="tablist" aria-label="Settings sections">${tab('company', 'Company details')}${tab('account', 'My account')}${tab('users', 'Add users', true)}</div>${panel('company', `<form data-form="company">${errorBox}<fieldset ${canAdmin() ? '' : 'disabled'}>${field('Company name', 'name', current.name, {required: true, max: 150})}<label class="field"><span>Invoice style</span><select name="template" required><option value="">Choose an invoice style</option>${templateOptions(current.invoice_template)}</select></label>${contactFields(current)}${canAdmin() ? '<button class="primary" type="submit">Save company details</button>' : ''}</fieldset><p class="notice" data-notice role="status" hidden></p></form>${canAdmin() ? '' : '<p class="access-note">An owner or administrator can edit company details.</p>'}`)}${panel('account', `<h3>Sign-in</h3><p class="muted">${e(auth.session.user.email)}</p><button class="secondary" data-action="change-password">Change password</button><div class="settings-divider"></div><h3>Passkeys</h3><div data-passkeys></div>`)}${panel('users', '<div data-user-management></div>')}</section>`;
+}
+function showSettingsTab(id) {
+    state.settingsTab = id;
+    for (const tab of root.querySelectorAll('[data-tab]')) tab.setAttribute('aria-selected', String(tab.dataset.tab === id));
+    for (const panel of root.querySelectorAll('[data-settings-panel]')) panel.hidden = panel.dataset.settingsPanel !== id;
 }
 async function loadList() {
     state.controller?.abort();
@@ -494,6 +503,7 @@ root.addEventListener('click', async event => {
             case 'logout': button.disabled = true; await auth.signOut(); break;
             case 'retry-context': await loadContext(state.membership?.company_id); break;
             case 'select-company': selectCompany(button.dataset.company); break;
+            case 'settings-tab': showSettingsTab(button.dataset.tab); break;
             case 'change-password': cancelWork(); state.rows = []; passwordSetup(); break;
             case 'navigate': {
                 cancelWork(); state.view = button.dataset.view; state.search = ''; state.status = button.dataset.status || '';  state.page = 0; state.cursors = [null]; state.rows = [];
