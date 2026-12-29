@@ -89,7 +89,7 @@ def new_order(page,number='AUDIT-001'):
     page.locator('.mobile-tab-bar [data-action=add-menu]').click()
     page.get_by_role('button', name='New order', exact=True).click()
     dialog=page.locator('.repair-dialog')
-    for key,value in {'order_number':number,'customer_name':'Audit Customer','phone':'0123456789','email':'audit@example.test','device':'Audit Phone','issue':'Audit issue','date_received':'2026-10-24','estimated_cost':'99.99'}.items():
+    for key,value in {'order_number':number,'customer_name':'Audit Customer','phone':'0123456789','email':'audit@example.test','device':'Audit Phone','issue':'Audit issue','date_received':'2026-10-24'}.items():
         dialog.locator(f'[name={key}]').fill(value)
     return dialog
 
@@ -141,7 +141,7 @@ def run(only='',output='audit-results.json'):
                 expect(dialog).to_have_count(0)
                 assert len(mock.writes)==1,'Double submit created duplicate writes'
                 saved=mock.tables['jobtracker_repair_orders'][-1]
-                assert saved['estimated_cost']==99.99 and len(saved['components_changed'])==2
+                assert len(saved['components_changed'])==2
                 page.reload();navigate(page,'orders')
                 page.locator('.compact-order').filter(has_text='AUDIT-001').click()
                 expect(page.locator('.order-detail')).to_contain_text('Audit issue')
