@@ -1,15 +1,17 @@
+import {discountOf} from './charges.js';
+import {readLogo, reportPhoto} from './report-images.js';
 import {mountUserAdmin} from './user-admin.js?v=4';
-import {customersHtml, mountCustomers, customerDialog} from './customers.js?v=2';
+import {customersHtml, mountCustomers, customerDialog} from './customers.js?v=3';
 import {attachRepairSuggestions, fillCustomer, showNewCustomer} from './repair-controls.js?v=2';
-import {RepairImages, mountRepairImages} from './repair-images.js';
+import {RepairImages, mountRepairImages} from './repair-images.js?v=2';
 import {openDateRange} from './date-range.js';
 import {Auth} from './auth.js?v=3';
 import {mountPasskeys, passkeyMessage, passkeyDevice, offerPasskey, markPasskeyOffered} from './passkeys.js?v=2';
-import {Repository} from './data.js?v=5';
+import {Repository} from './data.js?v=6';
 import {avatarUrl, mountPicture, pictureField, removeAvatar} from './avatar.js';
 import {escapeHtml as e, money, icon, iconButton, field, modal, submitForm, showError, statusLabel} from './ui.js';
-import {TEMPLATES, openInvoice} from './invoice.js?v=2';
-import {logo, navigation, homeHtml, listHtml, rowsHtml, reportHtml, summarizeRevenue, reportResultHtml} from './workspace-view.js?v=4';
+import {TEMPLATES, openInvoice} from './invoice.js?v=3';
+import {logo, navigation, homeHtml, listHtml, rowsHtml, reportHtml, summarizeRevenue, reportResultHtml} from './workspace-view.js?v=5';
 
 const root = document.querySelector('#app');
 const state = {context: null, membership: null, view: 'home', rows: [], search: '', status: '', cursors: [null], page: 0, hasNext: false, generation: 0, controller: null};
@@ -19,6 +21,7 @@ const workspaceLoader = '<div class="workspace-loader" role="status" aria-label=
 const brand = `${logo}<span>JobTracker</span>`;
 // Kept here, not in ui.js, so a phone with a cached ui.js still shows it.
 const faceIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3M8 9v1.5M16 9v1.5M12 9v4h-1M8.5 16c2 1.5 5 1.5 7 0"/></svg>';
+const isServiceReport = () => company()?.invoice_template === 'service_report_v1';
 const templateOptions = selected => Object.entries(TEMPLATES).map(([key, label]) => `<option value="${key}" ${selected === key ? 'selected' : ''}>${label}</option>`).join('');
 const statusOptions = selected => ['in-progress', 'completed', 'Pending-Payment', 'cancelled'].map(value => `<option value="${value}" ${selected === value ? 'selected' : ''}>${statusLabel(value)}</option>`).join('');
 const canAdmin = () => ['owner', 'admin'].includes(state.membership?.role);
@@ -134,13 +137,15 @@ function renderWorkspace() {
     const report = state.reportRange || monthRange();
     const content = state.view === 'settings' ? settingsHtml() : state.view === 'customers' ? `<section class="settings-panel">${customersHtml()}</section>` : state.view === 'home' ? homeHtml(state.context.profile,state.membership.role) : state.view === 'revenue' ? reportHtml(report.from,report.to) : listHtml(state);
     root.innerHTML = `<div class="workspace">${navigation(state.view,state.status)}<section class="main-panel main-content"><header class="topbar"><button class="header-home" data-action="navigate" data-view="home" aria-label="Go to Home">${logo}</button><strong>JOBTRACKER</strong><div class="header-actions"><button class="header-settings" data-action="navigate" data-view="settings" aria-label="Company settings">${icon('settings')}</button></div></header><div class="company-strip"><label class="sr-only" for="company-select">Company</label><select id="company-select">${memberships.map(m=>`<option value="${e(m.company_id)}" ${m.company_id===company().id?'selected':''}>${e(m.company.name)}</option>`).join('')}</select>${iconButton('logout','logout','Sign out')}</div><div class="page-content">${errorBox}<div id="workspace-content" class="view-${state.view}">${content}</div></div></section></div>`;
-    if (state.view === 'customers') disposeCustomers = mountCustomers(root.querySelector('.customer-settings'), repository, company().id);
+    if (state.view === 'customers') disposeCustomers = mountCustomers(root.querySelector('.customer-settings'), repository, company().id, {contacts: isServiceReport()});
     if (state.view === 'settings') {
         const usersTab = root.querySelector('[data-tab=users]');
         disposeUserAdmin = mountUserAdmin(root.querySelector('[data-user-management]'), repository, () => { usersTab.hidden = false; });
         disposePasskeys = mountPasskeys(root.querySelector('[data-passkeys]'), auth);
     }
     if (state.view === 'home') showHomePicture();
+    const style = root.querySelector('[data-form=company] [name=template]');
+    if (style) style.onchange = () => { root.querySelector('[data-report-settings]').hidden = style.value !== 'service_report_v1'; };
     root.querySelector('#company-select').onchange = event => selectCompany(event.target.value);
 }
 async function showHomePicture() {
@@ -168,6 +173,17 @@ function newCustomer() {
     root.querySelector('[data-customer-action=add]').click();
 }
 // The phone's bottom "Add" button.
+async function showInvoice(record, current) {
+    if (current.invoice_template !== 'service_report_v1') return openInvoice(record, current);
+    const generation = state.generation;
+    const customer = record.customer_id ? await repository.customerContact(current.id, record.customer_id) : null;
+    const service = new RepairImages(auth, record.company_id);
+    const photos = await Promise.all((record.images || []).map(async reference => {
+        try { return {caption: reference.caption || '', src: await reportPhoto(await service.preview(reference))}; }
+        catch { return {caption: reference.caption || 'Photo unavailable', src: ''}; }
+    }));
+    if (generation === state.generation) openInvoice(record, current, {customer, photos});
+}
 async function openRecord(action, recordId) {
     const generation = state.generation, id = company().id, kind = state.view;
     const record = await repository.detail(kind, id, recordId);
@@ -178,7 +194,7 @@ async function openRecord(action, recordId) {
     if (action === 'delete') deleteDialog(record);
     if (action === 'invoice') {
         const current = await repository.company(id);
-        if (generation === state.generation) openInvoice(record, current);
+        if (generation === state.generation) await showInvoice(record, current);
     }
 }
 function orderMenu(recordId) {
@@ -269,7 +285,7 @@ function editProfile() {
 function orderDetail(record) {
     if (!Array.isArray(record.components_changed)) throw new Error('This order has invalid component data.');
     const generation = state.generation;
-    const dialog = modal('Order details - ' + record.order_number,`<div class="order-detail"><span class="status status-${e(record.status)}">${e(statusLabel(record.status))}</span><div class="detail-grid"><section><h3>Customer Information</h3><strong>${e(record.customer_name)}</strong><p>${e(record.phone)}</p><p>${e(record.email)}</p><p>${e(record.customer_address)}</p></section><section><h3>Device Information</h3><strong>${e(record.device)}</strong><p>Received: ${e(record.date_received)}</p></section></div><section><h3>Issue Description</h3><p>${e(record.issue)}</p></section><section><h3>Components &amp; charges</h3>${record.components_changed.map(c=>`<div class="charge-line"><span>${e(c.name)}</span><strong>${e(money(c.cost))}</strong></div>`).join('') || '<p>No charges added.</p>'}</section><section data-repair-images></section><div class="detail-actions"><button class="primary" data-detail="invoice">${icon('orders')}View invoice</button><button class="secondary" data-detail="edit">${icon('edit')}Edit order</button><button class="secondary" data-detail="notes">${icon('eye')}Order notes</button>${canAdmin()?'<button class="danger" data-detail="delete">Delete order</button>':''}</div>${errorBox}</div>`);
+    const dialog = modal('Order details - ' + record.order_number,`<div class="order-detail"><span class="status status-${e(record.status)}">${e(statusLabel(record.status))}</span><div class="detail-grid"><section><h3>Customer Information</h3><strong>${e(record.customer_name)}</strong><p>${e(record.phone)}</p><p>${e(record.email)}</p><p>${e(record.customer_address)}</p></section><section><h3>Device Information</h3><strong>${e(record.device)}</strong><p>Received: ${e(record.date_received)}</p></section></div><section><h3>Issue Description</h3><p>${e(record.issue)}</p></section><section><h3>Components &amp; charges</h3>${record.components_changed.map(c=>`<div class="charge-line"><span>${e(c.name)}</span><strong>${e(money(c.cost))}</strong></div>`).join('') || '<p>No charges added.</p>'}${discountOf(record) ? `<div class="charge-line"><span>Discount</span><strong>-${e(money(discountOf(record)))}</strong></div>` : ''}</section><section data-repair-images></section><div class="detail-actions"><button class="primary" data-detail="invoice">${icon('orders')}View invoice</button><button class="secondary" data-detail="edit">${icon('edit')}Edit order</button><button class="secondary" data-detail="notes">${icon('eye')}Order notes</button>${canAdmin()?'<button class="danger" data-detail="delete">Delete order</button>':''}</div>${errorBox}</div>`);
     mountRepairImages(dialog.querySelector('[data-repair-images]'), dialog, new RepairImages(auth, record.company_id), record.images, false);
     dialog.addEventListener('click', async event => {
         const button = event.target.closest('[data-detail]');
@@ -279,7 +295,7 @@ function orderDetail(record) {
             if (button.dataset.detail === 'invoice') {
                 const current = await repository.company(company().id);
                 if (generation !== state.generation) return;
-                dialog.close(); openInvoice(record,current);
+                dialog.close(); await showInvoice(record,current);
             } else {
                 dialog.close();
                 if (button.dataset.detail === 'edit') editor(record);
@@ -290,12 +306,25 @@ function orderDetail(record) {
         finally { if (button.isConnected) button.disabled = false; }
     });
 }
+// Extra details printed on the service report.
+function reportSettings(current) {
+    const details = current.report_details || {};
+    return `<div class="report-settings" data-report-settings ${current.invoice_template === 'service_report_v1' ? '' : 'hidden'}><h3>Service report details</h3><label class="field"><span>Logo</span><input type="file" name="logo_file" accept="image/png,image/jpeg,image/webp"></label>${details.logo ? `<img class="report-logo" src="${e(details.logo)}" alt="Current logo"><label class="checkbox"><input type="checkbox" name="remove_logo" value="1"> Remove logo</label>` : ''}${field('Registration number', 'registration_number', details.registration_number, {max: 60})}${field('Line under the company name', 'subtitle', details.subtitle, {max: 150})}<label class="field"><span>Remarks</span><textarea name="remarks" rows="3" maxlength="1000">${e(details.remarks)}</textarea></label>${field('Bank name', 'bank_name', details.bank_name, {max: 80})}${field('Account name', 'bank_account_name', details.bank_account_name, {max: 120})}${field('Account number', 'bank_account_number', details.bank_account_number, {max: 40})}</div>`;
+}
+async function reportDetails(form, current) {
+    const before = current.report_details || {};
+    const text = name => form.elements[name].value.trim();
+    const file = form.elements.logo_file.files[0];
+    return {registration_number: text('registration_number'), subtitle: text('subtitle'), remarks: text('remarks'),
+        bank_name: text('bank_name'), bank_account_name: text('bank_account_name'), bank_account_number: text('bank_account_number'),
+        logo: file ? await readLogo(file) : form.elements.remove_logo?.checked ? '' : before.logo || ''};
+}
 function settingsHtml() {
     const current = company();
     const active = state.settingsTab || 'company';
     const tab = (id, label, hidden = false) => `<button type="button" role="tab" id="settings-tab-${id}" aria-controls="settings-panel-${id}" aria-selected="${active === id}" data-action="settings-tab" data-tab="${id}" ${hidden ? 'hidden' : ''}>${label}</button>`;
     const panel = (id, content) => `<div role="tabpanel" id="settings-panel-${id}" aria-labelledby="settings-tab-${id}" data-settings-panel="${id}" ${active === id ? '' : 'hidden'}>${content}</div>`;
-    return `<section class="settings-panel"><div class="settings-title"><div><h2>Settings</h2></div></div><div class="settings-tabs" role="tablist" aria-label="Settings sections">${tab('company', 'Company details')}${tab('account', 'My account')}${tab('users', 'Add users', true)}</div>${panel('company', `<form data-form="company">${errorBox}<fieldset ${canAdmin() ? '' : 'disabled'}>${field('Company name', 'name', current.name, {required: true, max: 150})}<label class="field"><span>Invoice style</span><select name="template" required><option value="">Choose an invoice style</option>${templateOptions(current.invoice_template)}</select></label>${contactFields(current)}${canAdmin() ? '<button class="primary" type="submit">Save company details</button>' : ''}</fieldset><p class="notice" data-notice role="status" hidden></p></form>${canAdmin() ? '' : '<p class="access-note">An owner or administrator can edit company details.</p>'}`)}${panel('account', `<h3>Sign-in</h3><p class="muted">${e(auth.session.user.email)}</p><button class="secondary" data-action="change-password">Change password</button><div class="settings-divider"></div><h3>Passkeys</h3><div data-passkeys></div>`)}${panel('users', '<div data-user-management></div>')}</section>`;
+    return `<section class="settings-panel"><div class="settings-title"><div><h2>Settings</h2></div></div><div class="settings-tabs" role="tablist" aria-label="Settings sections">${tab('company', 'Company details')}${tab('account', 'My account')}${tab('users', 'Add users', true)}</div>${panel('company', `<form data-form="company">${errorBox}<fieldset ${canAdmin() ? '' : 'disabled'}>${field('Company name', 'name', current.name, {required: true, max: 150})}<label class="field"><span>Invoice style</span><select name="template" required><option value="">Choose an invoice style</option>${templateOptions(current.invoice_template)}</select></label>${contactFields(current)}${reportSettings(current)}${canAdmin() ? '<button class="primary" type="submit">Save company details</button>' : ''}</fieldset><p class="notice" data-notice role="status" hidden></p></form>${canAdmin() ? '' : '<p class="access-note">An owner or administrator can edit company details.</p>'}`)}${panel('account', `<h3>Sign-in</h3><p class="muted">${e(auth.session.user.email)}</p><button class="secondary" data-action="change-password">Change password</button><div class="settings-divider"></div><h3>Passkeys</h3><div data-passkeys></div>`)}${panel('users', '<div data-user-management></div>')}</section>`;
 }
 function showSettingsTab(id) {
     state.settingsTab = id;
@@ -336,7 +365,19 @@ function renderRows() {
 }
 function localDate() { const now = new Date(); return `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`; }
 function componentRow(component = {name: '', cost: 0}) {
-    return `<div class="component-row">${field('Description', 'component_name', component.name, {required: true, max: 200})}${field('Cost (RM)', 'component_cost', component.cost, {type: 'number', required: true, min: 0, max: 99999999.99, step: '0.01'})}${iconButton('remove-component', 'close', 'Remove charge')}</div>`;
+    if (!isServiceReport()) return `<div class="component-row" data-qty="${e(component.qty)}" data-unit="${e(component.unit_price)}" data-cost="${e(component.cost)}">${field('Description', 'component_name', component.name, {required: true, max: 200})}${field('Cost (RM)', 'component_cost', component.cost, {type: 'number', required: true, min: 0, max: 99999999.99, step: '0.01'})}${iconButton('remove-component', 'close', 'Remove charge')}</div>`;
+    return `<div class="component-row report-row">${field('Description', 'component_name', component.name, {required: true, max: 200})}${field('Qty', 'component_qty', component.qty ?? 1, {type: 'number', required: true, min: 1, max: 9999, step: '1'})}${field('Unit price (RM)', 'component_unit', component.unit_price ?? component.cost, {type: 'number', required: true, min: 0, max: 99999999.99, step: '0.01'})}${iconButton('remove-component', 'close', 'Remove charge')}</div>`;
+}
+function readCharge(row) {
+    const name = row.querySelector('[name=component_name]').value.trim();
+    const unit = row.querySelector('[name=component_unit]');
+    if (unit) {
+        const qty = Number(row.querySelector('[name=component_qty]').value), price = Number(unit.value);
+        return {name, qty, unit_price: price, cost: Math.round(qty * price * 100) / 100};
+    }
+    const cost = Number(row.querySelector('[name=component_cost]').value);
+    // Keep the quantity detail while the line total is unchanged.
+    return row.dataset.qty && Number(row.dataset.cost) === cost ? {name, qty: Number(row.dataset.qty), unit_price: Number(row.dataset.unit), cost} : {name, cost};
 }
 // An order needs a saved customer. Editing an order without changing its name is left alone.
 async function requireCustomer(form, companyId, record) {
@@ -352,6 +393,18 @@ async function requireCustomer(form, companyId, record) {
     form.querySelector('[data-new-customer]').scrollIntoView({block: 'center'});
     throw new Error(`"${name}" isn't a saved customer yet. Add them first.`);
 }
+function serviceFields(service) {
+    return `${field('Serial no. (optional)', 'serial_number', service.serial_number, {max: 60})}<label class="field"><span>Under warranty</span><select name="warranty"><option value="no">No</option><option value="yes" ${service.warranty === 'yes' ? 'selected' : ''}>Yes</option></select></label>${field('Job start (optional)', 'job_start', service.job_start, {type: 'time'})}${field('Job end (optional)', 'job_end', service.job_end, {type: 'time'})}<label class="field wide"><span>Diagnostic / recommendation</span><textarea name="diagnostic" rows="5" maxlength="4000">${e(service.diagnostic)}</textarea></label>${field('Discount (RM)', 'discount', service.discount ?? '', {type: 'number', min: 0, max: 99999999.99, step: '0.01'})}`;
+}
+function serviceValues(values, record) {
+    const profile = state.context.profile || {};
+    const before = record?.service || {};
+    return {...before,
+        serial_number: values.serial_number.trim(), warranty: values.warranty, job_start: values.job_start, job_end: values.job_end,
+        diagnostic: values.diagnostic.trim(), discount: Number(values.discount || 0),
+        // Whoever first fills in the report is the technician on it.
+        technician_name: before.technician_name || profile.display_name || '', technician_phone: before.technician_phone || profile.phone || ''};
+}
 function editor(record = null) {
     const kind = state.view;
     const companyId = company().id;
@@ -359,7 +412,7 @@ function editor(record = null) {
     const isOrder = kind === 'orders';
     const item = record || {};
     if (isOrder && record && !Array.isArray(item.components_changed)) throw new Error('This order has invalid component data.');
-    const content = isOrder ? `<div class="form-grid">${field('Order number', 'order_number', item.order_number, {required: true, max: 20})}${field('Customer name', 'customer_name', item.customer_name, {required: true, max: 100})}<div class="field wide new-customer" data-new-customer hidden><button class="secondary" type="button" data-action="add-new-customer"></button></div>${field('Device', 'device', item.device, {required: true, max: 100})}<label class="field"><span>Status</span><select name="status">${statusOptions(item.status || 'in-progress')}</select></label>${field('Date received', 'date_received', item.date_received || localDate(), {type: 'date', required: true})}${field('Date completed (optional)', 'end_date', item.end_date, {type: 'date'})}<input type="hidden" name="phone" value="${e(item.phone)}"><input type="hidden" name="email" value="${e(item.email)}"><input type="hidden" name="customer_id" value="${e(item.customer_id)}"><input type="hidden" name="customer_address" value="${e(item.customer_address)}"><label class="field wide"><span>Issue description</span><textarea name="issue" required rows="3">${e(item.issue)}</textarea></label></div><section class="repair-images" data-repair-images></section><div class="section-heading"><h3>Components &amp; charges</h3><button type="button" class="text-button" data-action="add-component">+ Add charge</button></div><p class="muted small">Invoice totals use these charges.</p><div data-components>${(item.components_changed || []).map(componentRow).join('')}</div>` : `<div class="form-grid">${field('Part number', 'part_number', item.part_number, {required: true, max: 50})}${field('Part name', 'part_name', item.part_name, {required: true, max: 100})}${field('Quantity', 'quantity', item.quantity ?? 0, {type: 'number', required: true, min: 0, max: 2147483647, step: '1'})}${field('Unit price (RM)', 'unit_price', item.unit_price ?? 0, {type: 'number', required: true, min: 0, max: 99999999.99, step: '0.01'})}${field('Minimum quantity', 'min_quantity', item.min_quantity ?? 5, {type: 'number', required: true, min: 0, max: 2147483647, step: '1'})}${field('Category', 'category', item.category ?? 'Other', {required: true, max: 50})}${field('Supplier (optional)', 'supplier', item.supplier, {max: 100})}${field('Location (optional)', 'location', item.location, {max: 50})}<label class="field wide"><span>Description</span><textarea name="description" rows="3">${e(item.description)}</textarea></label></div>`;
+    const content = isOrder ? `<div class="form-grid">${field('Order number', 'order_number', item.order_number, {required: true, max: 20})}${field('Customer name', 'customer_name', item.customer_name, {required: true, max: 100})}<div class="field wide new-customer" data-new-customer hidden><button class="secondary" type="button" data-action="add-new-customer"></button></div>${field('Device', 'device', item.device, {required: true, max: 100})}<label class="field"><span>Status</span><select name="status">${statusOptions(item.status || 'in-progress')}</select></label>${field('Date received', 'date_received', item.date_received || localDate(), {type: 'date', required: true})}${field('Date completed (optional)', 'end_date', item.end_date, {type: 'date'})}<input type="hidden" name="phone" value="${e(item.phone)}"><input type="hidden" name="email" value="${e(item.email)}"><input type="hidden" name="customer_id" value="${e(item.customer_id)}"><input type="hidden" name="customer_address" value="${e(item.customer_address)}"><label class="field wide"><span>Issue description</span><textarea name="issue" required rows="3">${e(item.issue)}</textarea></label>${isServiceReport() ? serviceFields(item.service || {}) : ''}</div><section class="repair-images" data-repair-images></section><div class="section-heading"><h3>Components &amp; charges</h3><button type="button" class="text-button" data-action="add-component">+ Add charge</button></div><p class="muted small">Invoice totals use these charges.</p><div data-components>${(item.components_changed || []).map(componentRow).join('')}</div>` : `<div class="form-grid">${field('Part number', 'part_number', item.part_number, {required: true, max: 50})}${field('Part name', 'part_name', item.part_name, {required: true, max: 100})}${field('Quantity', 'quantity', item.quantity ?? 0, {type: 'number', required: true, min: 0, max: 2147483647, step: '1'})}${field('Unit price (RM)', 'unit_price', item.unit_price ?? 0, {type: 'number', required: true, min: 0, max: 99999999.99, step: '0.01'})}${field('Minimum quantity', 'min_quantity', item.min_quantity ?? 5, {type: 'number', required: true, min: 0, max: 2147483647, step: '1'})}${field('Category', 'category', item.category ?? 'Other', {required: true, max: 50})}${field('Supplier (optional)', 'supplier', item.supplier, {max: 100})}${field('Location (optional)', 'location', item.location, {max: 50})}<label class="field wide"><span>Description</span><textarea name="description" rows="3">${e(item.description)}</textarea></label></div>`;
     const dialog = modal(`${record ? 'Edit' : 'New'} ${isOrder ? 'repair order' : 'spare part'}`, `<form>${errorBox}<fieldset>${content}<div class="dialog-footer"><button class="secondary" type="button" data-action="cancel">Cancel</button><button class="primary" type="submit">${record ? 'Save changes' : isOrder ? 'Create order' : 'Add part'}</button></div></fieldset></form>`);
     const form = dialog.querySelector('form');
     let images, suggested = '';
@@ -373,7 +426,7 @@ function editor(record = null) {
     if (isOrder) {
         dialog.classList.add('repair-dialog');
         attachRepairSuggestions(dialog, repository, companyId);
-        images = mountRepairImages(dialog.querySelector('[data-repair-images]'), dialog, new RepairImages(auth, companyId), item.images || []);
+        images = mountRepairImages(dialog.querySelector('[data-repair-images]'), dialog, new RepairImages(auth, companyId), item.images || [], true, isServiceReport());
         const received = form.elements.date_received, completed = form.elements.end_date;
         const updateMinimum = () => { completed.min = received.value; };
         received.addEventListener('change', updateMinimum); updateMinimum();
@@ -381,7 +434,7 @@ function editor(record = null) {
     dialog.addEventListener('click', event => {
         const action = event.target.closest('[data-action]')?.dataset.action;
         if (action === 'cancel') dialog.close();
-        if (action === 'add-new-customer') customerDialog(repository, companyId, {name: form.elements.customer_name.value.trim(), onSaved: saved => {
+        if (action === 'add-new-customer') customerDialog(repository, companyId, {contacts: isServiceReport(), name: form.elements.customer_name.value.trim(), onSaved: saved => {
             if (!dialog.open) return;
             fillCustomer(form, saved); showError(form, '');
         }});
@@ -405,8 +458,9 @@ function editor(record = null) {
                 payload.end_date = values.end_date || null;
                 payload.customer_id = values.customer_id || null;
                 payload.customer_address = values.customer_address.trim() || null;
+                if (isServiceReport()) payload.service = serviceValues(values, record);
                 if (payload.end_date && payload.end_date < payload.date_received) throw new Error('Completion date cannot be before the received date.');
-                payload.components_changed = Array.from(form.querySelectorAll('.component-row'), row => ({name: row.querySelector('[name=component_name]').value.trim(), cost: Number(row.querySelector('[name=component_cost]').value)}));
+                payload.components_changed = Array.from(form.querySelectorAll('.component-row'), readCharge);
                 if (payload.components_changed.some(c => !c.name || !Number.isFinite(c.cost) || c.cost < 0)) throw new Error('Each charge needs a description and a nonnegative amount.');
             } else {
                 payload = Object.fromEntries(['part_number','part_name','description','supplier','location','category'].map(key => [key, values[key].trim()]));
@@ -529,8 +583,11 @@ root.addEventListener('submit', event => {
             case 'company': {
                 const id = company().id;
                 const generation = state.generation;
+                // Read before saving: the form is disabled, so use its elements directly.
+                const details = values.template === 'service_report_v1' ? await reportDetails(form, company()) : null;
                 await repository.updateCompany(company(), values.name.trim(), values.template);
                 await repository.updateCompanyContact(id, contactValues(values));
+                if (details) await repository.updateCompanyReport(id, details);
                 const updated = await repository.company(id);
                 if (generation !== state.generation) return;
                 state.membership.company = updated;

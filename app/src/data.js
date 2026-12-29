@@ -1,7 +1,7 @@
 import {ApiError} from './auth.js?v=3';
 export const PAGE_SIZE = 50;
 const TABLES = {orders: 'jobtracker_repair_orders', parts: 'jobtracker_spare_parts'};
-const ORDER_COLUMNS = 'id,company_id,order_number,customer_name,phone,device,status,components_changed,date_received,end_date,created_at,updated_at';
+const ORDER_COLUMNS = 'id,company_id,order_number,customer_name,phone,device,status,components_changed,service,date_received,end_date,created_at,updated_at';
 const PART_COLUMNS = 'id,company_id,part_number,part_name,quantity,unit_price,min_quantity,category,created_at,updated_at';
 // Continues the newest order's numbering: same prefix, highest number plus one.
 export function nextOrderNumber(numbers) {
@@ -30,7 +30,7 @@ export class Repository {
     async context(signal) {
         const user = this.auth.session.user.id;
         const [memberships, profiles] = await Promise.all([
-            this.request('jobtracker_company_memberships', {select: 'company_id,role,status,company:jobtracker_companies(id,name,status,invoice_template,phone,email,address,updated_at)', user_id: 'eq.' + user, order: 'created_at.asc,company_id.asc', limit: 101}, {signal}),
+            this.request('jobtracker_company_memberships', {select: 'company_id,role,status,company:jobtracker_companies(id,name,status,invoice_template,phone,email,address,report_details,updated_at)', user_id: 'eq.' + user, order: 'created_at.asc,company_id.asc', limit: 101}, {signal}),
             this.request('jobtracker_profiles', {select: 'user_id,display_name,phone,avatar_path,setup_completed_at,updated_at', user_id: 'eq.' + user, limit: 1}, {signal})
         ]);
         if (memberships.length > 100) throw new Error('This account has more than 100 company memberships. Contact your administrator.');
@@ -65,11 +65,18 @@ export class Repository {
     completeSetup(name, phone) {
         return this.request('rpc/jobtracker_complete_setup', {}, {method: 'POST', body: {full_name: name, contact_phone: phone}});
     }
+    updateCompanyReport(id, details) {
+        return this.request('rpc/jobtracker_update_company_report', {}, {method: 'POST', body: {target_company_id: id, details}});
+    }
+    async customerContact(company, id) {
+        const rows = await this.request('jobtracker_customers', {select: 'contact_person,contact_phone', company_id: 'eq.' + company, id: 'eq.' + id, limit: 1});
+        return rows[0] || null;
+    }
     updateCompanyContact(id, {phone, email, address}) {
         return this.request('rpc/jobtracker_update_company_contact', {}, {method: 'POST', body: {target_company_id: id, contact_phone: phone, contact_email: email, contact_address: address}});
     }
     async company(id, signal) {
-        const rows = await this.request('jobtracker_companies', {select: 'id,name,invoice_template,status,phone,email,address,updated_at', id: 'eq.' + id, limit: 1}, {signal});
+        const rows = await this.request('jobtracker_companies', {select: 'id,name,invoice_template,status,phone,email,address,report_details,updated_at', id: 'eq.' + id, limit: 1}, {signal});
         if (!rows.length) throw new Error('This company is no longer available to your account.');
         return rows[0];
     }
@@ -99,7 +106,7 @@ export class Repository {
         return {rows:rows.slice(0,25), hasNext:rows.length > 25};
     }
     async saveCustomer(company, payload, record, signal) {
-        const params = {select:'id,company_id,customer_name,phone,email,address,created_at,updated_at'};
+        const params = {select:'id,company_id,customer_name,phone,email,address,contact_person,contact_phone,created_at,updated_at'};
         if (record) Object.assign(params, {company_id:'eq.'+company, id:'eq.'+record.id, updated_at:'eq.'+record.updated_at});
         const rows = await this.request('jobtracker_customers', params, {method:record?'PATCH':'POST', signal,
             headers:{Prefer:'return=representation'}, body:record?payload:{...payload,company_id:company}});
@@ -137,7 +144,7 @@ export class Repository {
         if (!datePattern.test(from) || !datePattern.test(to) || !Number.isFinite(start) || !Number.isFinite(end) || end < start || end - start > 30 * 86400000) {
             throw new Error('Choose a report range of up to 31 days.');
         }
-        const rows = await this.request(TABLES.orders, {select: 'id,order_number,customer_name,date_received,components_changed',
+        const rows = await this.request(TABLES.orders, {select: 'id,order_number,customer_name,date_received,components_changed,service',
             company_id: 'eq.' + company, status: 'eq.completed',
             and: `(date_received.gte.${from},date_received.lte.${to})`, order: 'date_received.asc,id.asc', limit: 501}, {signal});
         if (rows.length > 500) throw new Error('More than 500 completed repairs in this range. Choose fewer days to see an accurate total.');

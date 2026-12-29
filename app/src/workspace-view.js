@@ -1,4 +1,5 @@
 // JobTracker's approved demo layout, using the authenticated application's data.
+import {orderTotal, discountOf} from './charges.js';
 import {escapeHtml as e, icon, iconButton, money, statusLabel} from './ui.js';
 
 export const logo = '<img src="./src/assets/jobtracker.png" alt="" width="48" height="48">';
@@ -20,7 +21,7 @@ export function listHtml(state) {
     return `${orders ? `<div class="order-status-filters" role="group" aria-label="Order status">${[['','All'],['in-progress','In Progress'],['completed','Completed']].map(([value,label]) => `<button data-action="filter-status" data-status="${value}" aria-pressed="${state.status === value}">${label}</button>`).join('')}</div>` : ''}<div class="records-heading"><h1>${orders ? 'Repair orders' : 'Spare parts'}</h1><button class="primary" data-action="${orders ? 'new-order' : 'new'}">${icon('plus')}${orders ? 'New order' : 'Add part'}</button></div><form class="list-toolbar" data-form="search"><label class="search-field"><span class="sr-only">Search ${orders ? 'orders' : 'parts'}</span><input name="search" maxlength="60" value="${e(state.search)}" placeholder="${orders ? 'Search by order #, customer or device' : 'Search parts, number or category'}"></label>${orders ? `<label class="status-select"><span class="sr-only">Filter order status</span><select name="status">${[['','All statuses'],['in-progress','In Progress'],['completed','Completed'],['Pending-Payment','Pending Payment'],['cancelled','Cancelled']].map(([value,label])=>`<option value="${value}" ${value===state.status?'selected':''}>${label}</option>`).join('')}</select></label>` : ''}<button class="secondary" type="submit">Search</button>${iconButton('refresh','refresh','Refresh records')}</form><div class="list-panel"><div id="record-list" aria-live="polite"></div></div><div class="pagination"><span id="page-summary"></span><div><button class="secondary" data-action="previous" disabled>Previous</button><button class="secondary" data-action="next" disabled>Next</button></div></div>`;
 }
 // Orders show what has actually been charged.
-const chargeTotal = row => (row.components_changed || []).reduce((sum, item) => sum + Number(item.cost || 0), 0);
+const chargeTotal = row => orderTotal(row);
 // Three dots that open the actions for one order.
 const dots = row => `<button type="button" class="row-menu" data-action="row-menu" data-id="${e(row.id)}" aria-label="Actions for order ${e(row.order_number)}" aria-haspopup="dialog" title="Actions"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></button>`;
 export function rowsHtml(state, admin) {
@@ -44,9 +45,10 @@ export function summarizeRevenue(rows) {
             if (!Number.isFinite(value) || value < 0) throw new Error('A repair has an invalid charge. Correct it before viewing revenue.');
             return sum + Math.round(value * 100);
         },0);
-        total += cents;
-        days.set(row.date_received,(days.get(row.date_received)||0)+cents);
-        return {...row,cents};
+        const net = Math.max(0, cents - Math.round(discountOf(row) * 100));
+        total += net;
+        days.set(row.date_received,(days.get(row.date_received)||0)+net);
+        return {...row,cents:net};
     });
     return {total, days: [...days].sort(([a],[b])=>a.localeCompare(b)), orders};
 }
