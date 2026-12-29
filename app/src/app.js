@@ -3,8 +3,8 @@ import {customersHtml, mountCustomers} from './customers.js';
 import {attachRepairSuggestions} from './repair-controls.js';
 import {RepairImages, mountRepairImages} from './repair-images.js';
 import {openDateRange} from './date-range.js';
-import {Auth} from './auth.js?v=2';
-import {mountPasskeys, passkeyMessage, passkeyDevice} from './passkeys.js';
+import {Auth} from './auth.js?v=3';
+import {mountPasskeys, passkeyMessage, passkeyDevice, offerPasskey, markPasskeyOffered} from './passkeys.js?v=2';
 import {Repository} from './data.js';
 import {escapeHtml as e, money, icon, iconButton, field, modal, submitForm, showError, statusLabel} from './ui.js';
 import {TEMPLATES, openInvoice} from './invoice.js';
@@ -334,7 +334,9 @@ root.addEventListener('submit', event => {
             case 'login': {
                 await auth.signIn(values.username, values.password);
                 form.reset();
-                await loadContext(); break;
+                await loadContext();
+                if (state.membership) offerPasskey(auth);
+                break;
             }
             case 'forgot': {
                 await auth.resetPassword(values.email.trim());
@@ -380,6 +382,7 @@ root.addEventListener('click', async event => {
                 showError(root, '');
                 try { await auth.signInWithPasskey(); }
                 catch (error) { showError(root, passkeyMessage(error)); break; }
+                markPasskeyOffered(auth);
                 await loadContext(); break;
             }
             case 'forgot': forgot(); break;

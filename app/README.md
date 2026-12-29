@@ -45,7 +45,7 @@ On phones, native PDF sharing requires HTTPS and file-sharing support. The Print
 
 ## Passkeys (Face ID, fingerprint, Windows Hello)
 
-Passkeys are offered on phones and tablets only; computers use username and password. Users sign in with their password once, then add a passkey under **Company > Passkeys** on each device. Password login keeps working.
+Passkeys are offered on phones and tablets only; computers use username and password. After a password sign-in on a phone, the app offers once to set this up. Users can also add a passkey under **Company > Passkeys** on each device. Password login keeps working.
 
 Supabase marks passkeys experimental and may change the API. The app calls the same `/auth/v1/passkeys` routes as `supabase-js`.
 

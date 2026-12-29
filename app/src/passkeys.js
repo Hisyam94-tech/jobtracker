@@ -50,6 +50,30 @@ export function deviceName(agent = navigator.userAgent) {
     return [[/iPhone/, 'iPhone'], [/iPad/, 'iPad'], [/Android/, 'Android device'], [/Windows/, 'Windows PC'], [/Macintosh/, 'Mac']]
         .find(([pattern]) => pattern.test(agent))?.[1] || 'This device';
 }
+// Remembered per device and user, so the setup offer appears only once.
+const offerKey = auth => 'jobtracker-passkey-offered:' + auth.session.user.id;
+export function markPasskeyOffered(auth) {
+    try { localStorage.setItem(offerKey(auth), '1'); } catch { /* storage blocked: offer again next time */ }
+}
+export function offerPasskey(auth) {
+    if (!passkeyDevice() || !auth.session) return;
+    try { if (localStorage.getItem(offerKey(auth))) return; } catch { return; }
+    const dialog = modal('Set up Face ID?', `<p>Next time, sign in on this phone with Face ID or your fingerprint instead of typing your password.</p><form><p class="error" data-error role="alert" hidden></p><fieldset><div class="dialog-footer"><button class="secondary" type="button" data-later>Not now</button><button class="primary" type="submit">Set up</button></div></fieldset></form>`);
+    dialog.querySelector('[data-later]').onclick = () => { markPasskeyOffered(auth); dialog.close(); };
+    const form = dialog.querySelector('form');
+    form.onsubmit = event => {
+        event.preventDefault();
+        submitForm(form, async () => {
+            try { await auth.registerPasskey(deviceName()); }
+            catch (error) {
+                // This device already holds one, so there is nothing left to set up.
+                if (error.name !== 'InvalidStateError') throw new Error(passkeyMessage(error));
+            }
+            markPasskeyOffered(auth);
+            dialog.close();
+        });
+    };
+}
 const day = value => value ? new Date(value).toLocaleDateString('en-MY', {day: 'numeric', month: 'short', year: 'numeric'}) : '';
 
 export function mountPasskeys(container, auth) {
@@ -90,6 +114,7 @@ export function mountPasskeys(container, auth) {
         showError(container, '');
         try {
             await auth.registerPasskey(deviceName());
+            markPasskeyOffered(auth);
             if (!disposed) await refresh();
         } catch (error) {
             if (!disposed) showError(container, passkeyMessage(error));
