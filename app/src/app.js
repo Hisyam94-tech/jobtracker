@@ -5,9 +5,9 @@ import {RepairImages, mountRepairImages} from './repair-images.js';
 import {openDateRange} from './date-range.js';
 import {Auth} from './auth.js?v=3';
 import {mountPasskeys, passkeyMessage, passkeyDevice, offerPasskey, markPasskeyOffered} from './passkeys.js?v=2';
-import {Repository} from './data.js';
+import {Repository} from './data.js?v=2';
 import {escapeHtml as e, money, icon, iconButton, field, modal, submitForm, showError, statusLabel} from './ui.js';
-import {TEMPLATES, openInvoice} from './invoice.js';
+import {TEMPLATES, openInvoice} from './invoice.js?v=2';
 import {logo, navigation, homeHtml, listHtml, rowsHtml, reportHtml, summarizeRevenue, reportResultHtml} from './workspace-view.js';
 
 const root = document.querySelector('#app');
@@ -47,8 +47,21 @@ function forgot() {
 function passwordSetup() {
     authLayout(`<h1>Set your password</h1><form data-form="set-password">${errorBox}<fieldset>${field('New password', 'password', '', {type: 'password', required: true, autocomplete: 'new-password'})}${field('Confirm password', 'confirmation', '', {type: 'password', required: true, autocomplete: 'new-password'})}<button class="primary full" type="submit">Save password</button></fieldset></form><button class="text-button back-link" data-action="logout">Sign out</button>`);
 }
+const needsSetup = () => !state.context?.profile?.setup_completed_at;
+function contactFields(current = {}) {
+    return `${field('Business phone (optional)', 'business_phone', current.phone, {type: 'tel', max: 40, autocomplete: 'off'})}${field('Business email (optional)', 'business_email', current.email, {type: 'email', max: 254, autocomplete: 'off'})}<label class="field"><span>Business address (optional)</span><textarea name="business_address" rows="3" maxlength="1000">${e(current.address)}</textarea></label>`;
+}
+const contactValues = values => ({phone: values.business_phone.trim(), email: values.business_email.trim(), address: values.business_address.trim()});
+function profileFields() {
+    const profile = state.context.profile;
+    return `${field('Your name', 'name', profile?.display_name || '', {required: true, max: 100, autocomplete: 'name'})}${field('Your phone (optional)', 'phone', profile?.phone || '', {type: 'tel', max: 40, autocomplete: 'tel'})}`;
+}
+// Shown once to each user who already belongs to a company.
+function welcome() {
+    authLayout(`<h1>Check your details</h1><form data-form="welcome">${errorBox}<fieldset>${profileFields()}${canAdmin() ? `<h2 class="setup-heading">${e(company().name)}</h2><p class="muted small">These appear on your invoices.</p>${contactFields(company())}` : ''}<button class="primary full" type="submit">Save and continue</button></fieldset></form><button class="text-button back-link" data-action="logout">Sign out</button>`);
+}
 function setup() {
-    authLayout(`<h1>Set up your company</h1><p class="muted intro">You will be the owner of this company.</p><form data-form="setup">${errorBox}<fieldset>${field('Your name', 'name', state.context.profile?.display_name || '', {required: true, max: 100, autocomplete: 'name'})}${field('Company name', 'company', '', {required: true, max: 150, autocomplete: 'organization'})}<label class="field"><span>Invoice style</span><select name="template" required><option value="">Choose an invoice style</option>${templateOptions('')}</select></label><button class="primary full" type="submit">Create company ${icon('arrow')}</button></fieldset></form><p class="access-note">Joining an existing team? Ask its administrator to assign your account before continuing.</p><button class="text-button" data-action="logout">Sign out</button>`);
+    authLayout(`<h1>Set up your company</h1><p class="muted intro">You will be the owner of this company.</p><form data-form="setup">${errorBox}<fieldset>${profileFields()}${field('Company name', 'company', '', {required: true, max: 150, autocomplete: 'organization'})}<label class="field"><span>Invoice style</span><select name="template" required><option value="">Choose an invoice style</option>${templateOptions('')}</select></label>${contactFields()}<button class="primary full" type="submit">Create company ${icon('arrow')}</button></fieldset></form><p class="access-note">Joining an existing team? Ask its administrator to assign your account before continuing.</p><button class="text-button" data-action="logout">Sign out</button>`);
 }
 function blocked() {
     authLayout(`<h1>Your workspace is unavailable</h1><p class="muted intro">Your company or membership may be suspended. Ask your administrator to check your access.</p>${errorBox}<button class="primary full" data-action="retry-context">Check access again</button><button class="text-button back-link" data-action="logout">Sign out</button>`);
@@ -85,6 +98,7 @@ function selectCompany(id) {
     if (!membership) throw new Error('Company access is unavailable.');
     cancelWork();
     Object.assign(state, {membership, view: 'home', search: '', status: '', page: 0, cursors: [null], rows: [], reportRange: null});
+    if (needsSetup()) return welcome();
     renderWorkspace();
     loadView();
 }
@@ -156,12 +170,12 @@ function reportRangeDialog() {
 function editProfile() {
     const generation = state.generation;
     const profile = state.context.profile;
-    const dialog = modal('Edit profile',`<form>${errorBox}<fieldset>${field('Your name','display_name',profile?.display_name,{required:true,max:100,autocomplete:'name'})}<button class="primary" type="submit">Save profile</button></fieldset></form>`);
+    const dialog = modal('Edit profile',`<form>${errorBox}<fieldset>${field('Your name','display_name',profile?.display_name,{required:true,max:100,autocomplete:'name'})}${field('Phone (optional)','phone',profile?.phone,{type:'tel',max:40,autocomplete:'tel'})}<button class="primary" type="submit">Save profile</button></fieldset></form>`);
     const form = dialog.querySelector('form');
     form.onsubmit = event => { event.preventDefault(); submitForm(form, async () => {
         const name = form.elements.display_name.value.trim();
         if (!name) throw new Error('Enter your name.');
-        const updated = await repository.updateProfile(auth.session.user.id,name,profile.updated_at);
+        const updated = await repository.updateProfile(auth.session.user.id,name,profile.updated_at,form.elements.phone.value.trim()||null);
         if (generation !== state.generation) return;
         state.context.profile = updated; dialog.close(); renderWorkspace(); loadView();
     }); };
@@ -192,7 +206,7 @@ function orderDetail(record) {
 }
 function settingsHtml() {
     const current = company();
-    return `<section class="settings-panel"><div class="settings-title"><div><h2>Company profile</h2></div></div><form data-form="company">${errorBox}<fieldset ${canAdmin() ? '' : 'disabled'}>${field('Company name', 'name', current.name, {required: true, max: 150})}<label class="field"><span>Invoice style</span><select name="template" required><option value="">Choose an invoice style</option>${templateOptions(current.invoice_template)}</select></label>${canAdmin() ? '<button class="primary" type="submit">Save company details</button>' : ''}</fieldset><p class="notice" data-notice role="status" hidden></p></form>${canAdmin() ? '' : '<p class="access-note">An owner or administrator can edit company details.</p>'}<div data-user-management></div><div class="settings-divider"></div><h3>Your account</h3><p class="muted">${e(auth.session.user.email)}</p><button class="secondary" data-action="change-password">Change password</button><div class="settings-divider"></div><h3>Passkeys</h3><div data-passkeys></div></section>`;
+    return `<section class="settings-panel"><div class="settings-title"><div><h2>Company profile</h2></div></div><form data-form="company">${errorBox}<fieldset ${canAdmin() ? '' : 'disabled'}>${field('Company name', 'name', current.name, {required: true, max: 150})}<label class="field"><span>Invoice style</span><select name="template" required><option value="">Choose an invoice style</option>${templateOptions(current.invoice_template)}</select></label>${contactFields(current)}${canAdmin() ? '<button class="primary" type="submit">Save company details</button>' : ''}</fieldset><p class="notice" data-notice role="status" hidden></p></form>${canAdmin() ? '' : '<p class="access-note">An owner or administrator can edit company details.</p>'}<div data-user-management></div><div class="settings-divider"></div><h3>Your account</h3><p class="muted">${e(auth.session.user.email)}</p><button class="secondary" data-action="change-password">Change password</button><div class="settings-divider"></div><h3>Passkeys</h3><div data-passkeys></div></section>`;
 }
 async function loadList() {
     state.controller?.abort();
@@ -337,7 +351,7 @@ root.addEventListener('submit', event => {
                 await auth.signIn(values.username, values.password);
                 form.reset();
                 await loadContext();
-                if (state.membership) offerPasskey(auth);
+                if (state.membership && !needsSetup()) offerPasskey(auth);
                 break;
             }
             case 'forgot': {
@@ -352,12 +366,29 @@ root.addEventListener('submit', event => {
             }
             case 'setup': {
                 const id = await repository.createCompany(values.company.trim(), values.name.trim(), values.template);
-                await loadContext(id); break;
+                // The company now exists. If saving the details fails, the
+                // first-login screen asks for them again.
+                try {
+                    await repository.updateCompanyContact(id, contactValues(values));
+                    await repository.completeSetup(values.name.trim(), values.phone.trim());
+                } catch { /* handled by the first-login screen */ }
+                await loadContext(id);
+                if (state.membership && !needsSetup()) offerPasskey(auth);
+                break;
+            }
+            case 'welcome': {
+                const id = company().id;
+                if (canAdmin()) await repository.updateCompanyContact(id, contactValues(values));
+                await repository.completeSetup(values.name.trim(), values.phone.trim());
+                await loadContext(id);
+                if (state.membership && !needsSetup()) offerPasskey(auth);
+                break;
             }
             case 'company': {
                 const id = company().id;
                 const generation = state.generation;
                 await repository.updateCompany(company(), values.name.trim(), values.template);
+                await repository.updateCompanyContact(id, contactValues(values));
                 const updated = await repository.company(id);
                 if (generation !== state.generation) return;
                 state.membership.company = updated;
@@ -452,7 +483,7 @@ async function resumeSession() {
         else {
             await loadContext();
             // Covers a phone that was already signed in, where no password sign-in happens.
-            if (state.membership) offerPasskey(auth);
+            if (state.membership && !needsSetup()) offerPasskey(auth);
         }
     } catch (error) {
         if (generation === state.generation) login(error.message);
