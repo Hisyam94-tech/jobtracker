@@ -278,6 +278,8 @@ def run():
         page.get_by_label('Your phone').fill('0111111111')
         page.get_by_label('Business phone').fill('0322222222')
         page.get_by_label('Business address').fill('1 Test Road')
+        expect(page.get_by_label('Company name')).to_have_value('CircuitCare Test')
+        page.get_by_label('Company name').fill('My Own Repairs')
         page.get_by_role('button',name='Save and continue').click()
         # Business email is still empty, so the screen stays.
         expect(page.get_by_role('heading',name='Check your details')).to_be_visible()
@@ -287,6 +289,7 @@ def run():
         page.reload()
         expect(page.get_by_role('heading',name='Overview')).to_be_visible()
         assert mock.companies[COMPANY]['address']=='1 Test Road'
+        assert mock.companies[COMPANY]['name']=='My Own Repairs'
         page.locator('.sidebar nav button[data-view=orders][data-status=""]').click()
         page.locator('#record-list').get_by_role('button',name='View invoice').first.click()
         invoice=page.frame_locator('iframe[title="Repair invoice"]')
