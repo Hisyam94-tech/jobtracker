@@ -447,7 +447,11 @@ async function resumeSession() {
         if (generation !== state.generation) return;
         if (!session) login();
         else if (session.passwordSetup) passwordSetup();
-        else await loadContext();
+        else {
+            await loadContext();
+            // Covers a phone that was already signed in, where no password sign-in happens.
+            if (state.membership) offerPasskey(auth);
+        }
     } catch (error) {
         if (generation === state.generation) login(error.message);
     }

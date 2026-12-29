@@ -110,6 +110,13 @@ def run():
             offer.get_by_role('button', name='Set up').click()
             expect(offer).to_have_count(0)
             assert mock.passkeys
+            # A reload while already signed in offers it too, until answered.
+            page.evaluate('localStorage.clear()')
+            page.reload()
+            offer.get_by_role('button', name='Not now').click()
+            page.reload()
+            expect(page.get_by_role('heading', name='Overview')).to_be_visible()
+            expect(offer).to_have_count(0)
             page.get_by_role('button', name='Company settings', exact=True).click()
             expect(page.locator('.passkey-list strong')).to_have_count(1)
             assert mock.passkeys[0]['friendly_name']
