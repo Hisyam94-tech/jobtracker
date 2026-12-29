@@ -48,6 +48,14 @@ def run():
                 page.get_by_role('button',name='Sign in',exact=True).click()
                 page.get_by_role('button',name='Company settings',exact=True).click()
                 section=page.locator('.user-admin')
+                tab=page.get_by_role('tab',name='Add users')
+                if allowed:
+                    expect(page.get_by_label('Company name',exact=True)).to_be_visible()
+                    expect(section).to_be_hidden()
+                    tab.click()
+                    expect(page.get_by_label('Company name',exact=True)).to_be_hidden()
+                else:
+                    expect(tab).to_be_hidden()
                 if not allowed:
                     expect(section).to_have_count(0)
                     assert not mock.company_pages and not mock.invites

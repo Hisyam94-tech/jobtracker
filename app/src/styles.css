@@ -206,3 +206,4 @@
 .home-page .home-heading .home-avatar{width:56px;height:56px;border-radius:50%;object-fit:cover;flex:none}.home-heading .home-avatar+div{flex:1;min-width:0}
 .add-menu{display:grid;gap:12px}.add-menu button{display:flex;align-items:center;justify-content:center;gap:10px;min-height:56px;font-size:15px}.add-menu svg{width:22px;height:22px}
 @media(max-width:767px){.customer-heading [data-customer-action=add]{display:none}}
+.settings-tabs{display:flex;gap:4px;margin:0 0 20px;border-bottom:1px solid var(--line)}.settings-tabs button{flex:0 1 auto;min-height:44px;padding:0 14px;background:none;border:0;border-bottom:3px solid transparent;border-radius:0;color:#6b7280;font-weight:600}.settings-tabs button[aria-selected=true]{color:#0755ef;border-bottom-color:#0755ef}.settings-tabs button[hidden]{display:none}@media(max-width:767px){.settings-tabs button{flex:1;padding:0 4px;font-size:13px}}
