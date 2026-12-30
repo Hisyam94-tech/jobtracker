@@ -59,6 +59,7 @@ export function offerPasskey(auth) {
     if (!passkeyDevice() || !auth.session) return;
     try { if (localStorage.getItem(offerKey(auth))) return; } catch { return; }
     const dialog = modal('Set up Face ID?', `<p>Next time, sign in on this phone with Face ID or your fingerprint instead of typing your password.</p><form><p class="error" data-error role="alert" hidden></p><fieldset><div class="dialog-footer"><button class="secondary" type="button" data-later>Not now</button><button class="primary" type="submit">Set up</button></div></fieldset></form>`);
+    dialog.classList.add('repair-dialog');
     dialog.querySelector('[data-later]').onclick = () => { markPasskeyOffered(auth); dialog.close(); };
     const form = dialog.querySelector('form');
     form.onsubmit = event => {
@@ -95,6 +96,7 @@ export function mountPasskeys(container, auth) {
     }
     function confirmRemove(id) {
         const dialog = modal('Remove passkey', `<p>This device or another will no longer be able to sign in with this passkey. Your password still works.</p><form><p class="error" data-error role="alert" hidden></p><fieldset><div class="dialog-footer"><button class="secondary" type="button" data-cancel>Cancel</button><button class="danger" type="submit">Remove passkey</button></div></fieldset></form>`);
+        dialog.classList.add('repair-dialog');
         dialog.querySelector('[data-cancel]').onclick = () => dialog.close();
         const form = dialog.querySelector('form');
         form.onsubmit = event => {
