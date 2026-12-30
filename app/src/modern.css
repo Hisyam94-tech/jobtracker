@@ -275,3 +275,5 @@ dialog,.form-dialog{border-radius:18px}
 .stepper output{min-width:34px;text-align:center;font-size:17px;font-weight:700}
 .part-card .stock-in{color:#1f7a50}.part-card .stock-low{color:#9a6200}.part-card .stock-out{color:#b3261e}
 }
+/* Phones add parts from the + button, so the page needs no second button. */
+@media(max-width:767px){.view-parts .records-heading .primary{display:none}}
