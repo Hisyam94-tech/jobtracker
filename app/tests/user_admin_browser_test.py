@@ -46,7 +46,7 @@ def run():
                 page.goto(f'http://127.0.0.1:{server.server_port}/app/')
                 page.get_by_label('Username',exact=True).fill('test.owner');page.get_by_label('Password',exact=True).fill('correct-password')
                 page.get_by_role('button',name='Sign in',exact=True).click()
-                page.get_by_role('button',name='Company settings',exact=True).click()
+                page.get_by_role('button',name='Account menu',exact=True).click();page.get_by_role('button',name='Settings',exact=True).click()
                 section=page.locator('.user-admin')
                 tab=page.get_by_role('tab',name='Add users')
                 if allowed:

@@ -248,3 +248,12 @@ dialog,.form-dialog{border-radius:18px}
 .form-dialog.add-sheet>header{display:grid;justify-content:stretch;justify-items:center;padding:0 20px}
 .add-sheet>header .icon-button{order:-1}.add-sheet>header h2{justify-self:start;margin:0 0 6px}
 }
+
+/* One profile button on phones: it opens Settings and Sign out. */
+.header-profile{display:flex;flex:none;align-items:center;justify-content:center;width:42px;height:42px;padding:0;overflow:hidden;border:0;border-radius:50%;background:#0b57d0;color:#fff;font:inherit;font-size:14px;font-weight:700;cursor:pointer}
+.workspace header.topbar button.header-profile{width:42px;height:42px;background:#0b57d0;color:#fff;border-radius:50%}
+.header-profile img{width:100%;height:100%;object-fit:cover}
+.sheet-who{display:flex;align-items:center;gap:12px;padding:0 4px 16px}.sheet-who .header-profile{cursor:default}.sheet-who>div{min-width:0}
+.sheet-who strong{display:block;font-size:16px}.sheet-who small{display:block;font-size:13px;color:#667085;overflow-wrap:anywhere}
+.account-sheet .sheet-group+.sheet-group{margin-top:10px}
+@media(max-width:767px){.workspace .company-strip [data-action=logout]{display:none}}
