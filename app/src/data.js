@@ -2,7 +2,7 @@ import {ApiError} from './auth.js?v=3';
 export const PAGE_SIZE = 50;
 const TABLES = {orders: 'jobtracker_repair_orders', parts: 'jobtracker_spare_parts'};
 const ORDER_COLUMNS = 'id,company_id,order_number,customer_name,phone,device,issue,status,components_changed,service,date_received,end_date,created_at,updated_at';
-const PART_COLUMNS = 'id,company_id,part_number,part_name,quantity,unit_price,min_quantity,category,created_at,updated_at';
+const PART_COLUMNS = 'id,company_id,part_number,part_name,quantity,unit_price,min_quantity,category,location,created_at,updated_at';
 // Continues the newest order's numbering: same prefix, highest number plus one.
 export function nextOrderNumber(numbers) {
     const parts = numbers.map(value => /^(.*?)(\d+)$/.exec(String(value))).filter(Boolean);
@@ -86,7 +86,7 @@ export class Repository {
         const params = {select: kind === 'orders' ? ORDER_COLUMNS : PART_COLUMNS, company_id: 'eq.' + company, order: 'created_at.desc,id.desc', limit: PAGE_SIZE + 1};
         const clauses = [];
         if (search) {
-            const fields = kind === 'orders' ? ['order_number', 'customer_name', 'device'] : ['part_number', 'part_name', 'category'];
+            const fields = kind === 'orders' ? ['order_number', 'customer_name', 'device'] : ['part_number', 'part_name', 'category', 'location'];
             clauses.push('or(' + fields.map(field => field + '.ilike.' + search + '*').join(',') + ')');
         }
         if (status && kind === 'orders') params.status = 'eq.' + status;
@@ -97,6 +97,11 @@ export class Repository {
         if (clauses.length) params.and = '(' + clauses.join(',') + ')';
         const rows = await this.request(TABLES[kind], params, {signal});
         return {rows: rows.slice(0, PAGE_SIZE), hasNext: rows.length > PAGE_SIZE};
+    }
+    // The database cannot compare two columns in a filter, so low stock is picked out here.
+    async lowStock(company, signal) {
+        const rows = await this.request(TABLES.parts, {select: PART_COLUMNS, company_id: 'eq.' + company, order: 'quantity.asc,part_name.asc', limit: 1000}, {signal});
+        return rows.filter(row => row.quantity <= row.min_quantity);
     }
     async customers(company, {search = '', field = 'customer_name', cursor = null, signal} = {}) {
         if (!['customer_name','phone','email'].includes(field) || search.length > 100) throw new Error('Invalid customer search.');
