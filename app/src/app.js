@@ -2,7 +2,7 @@ import {signaturePad} from './signatures.js?v=4';
 import {orderTotal, discountOf} from './charges.js';
 import {readLogo, readStamp, reportPhoto} from './report-images.js?v=2';
 import {mountUserAdmin} from './user-admin.js?v=5';
-import {customersHtml, mountCustomers, customerDialog} from './customers.js?v=3';
+import {customersHtml, mountCustomers, customerDialog} from './customers.js?v=4';
 import {attachRepairSuggestions, fillCustomer, showNewCustomer} from './repair-controls.js?v=2';
 import {RepairImages, mountRepairImages} from './repair-images.js?v=3';
 import {Auth} from './auth.js?v=3';
@@ -150,7 +150,7 @@ function renderWorkspace() {
     disposePasskeys?.(); disposePasskeys = null;
     const memberships = state.context.memberships.filter(m => m.status === 'active' && m.company?.status === 'active');
     const report = yearRange();
-    const content = state.view === 'settings' ? settingsHtml() : state.view === 'customers' ? `<section class="settings-panel">${customersHtml()}</section>` : state.view === 'home' ? homeHtml(state.context.profile,state.membership.role,company().name) : state.view === 'revenue' ? reportHtml(report.from,report.to) : listHtml(state);
+    const content = state.view === 'settings' ? settingsHtml() : state.view === 'customers' ? `<section class="settings-panel customers-panel">${customersHtml()}</section>` : state.view === 'home' ? homeHtml(state.context.profile,state.membership.role,company().name) : state.view === 'revenue' ? reportHtml(report.from,report.to) : listHtml(state);
     root.innerHTML = `<div class="workspace">${navigation(state.view,state.status)}<section class="main-panel main-content"><header class="topbar"><button class="header-home" data-action="navigate" data-view="home" aria-label="Go to Home">${logo}</button><strong>JOBTRACKER</strong><div class="header-actions"><button type="button" class="header-profile" data-action="account-menu" aria-label="Account menu" aria-haspopup="dialog"><span aria-hidden="true">${e(initials(state.context.profile?.display_name) || '?')}</span></button></div></header><div class="company-strip"><label class="sr-only" for="company-select">Company</label><select id="company-select">${memberships.map(m=>`<option value="${e(m.company_id)}" ${m.company_id===company().id?'selected':''}>${e(m.company.name)}</option>`).join('')}</select>${iconButton('logout','logout','Sign out')}</div><div class="page-content">${errorBox}<div id="workspace-content" class="view-${state.view}">${content}</div></div></section></div>`;
     if (state.view === 'customers') disposeCustomers = mountCustomers(root.querySelector('.customer-settings'), repository, company().id, {contacts: isServiceReport()});
     if (state.view === 'settings') {
@@ -185,7 +185,7 @@ function accountMenu() {
     const cog = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12.2 2h-.4a2 2 0 0 0-2 2v.2a2 2 0 0 1-1 1.7l-.4.3a2 2 0 0 1-2 0l-.2-.1a2 2 0 0 0-2.7.7l-.2.4a2 2 0 0 0 .7 2.7l.2.1a2 2 0 0 1 1 1.7v.5a2 2 0 0 1-1 1.7l-.2.1a2 2 0 0 0-.7 2.7l.2.4a2 2 0 0 0 2.7.7l.2-.1a2 2 0 0 1 2 0l.4.3a2 2 0 0 1 1 1.7v.2a2 2 0 0 0 2 2h.4a2 2 0 0 0 2-2v-.2a2 2 0 0 1 1-1.7l.4-.3a2 2 0 0 1 2 0l.2.1a2 2 0 0 0 2.7-.7l.2-.4a2 2 0 0 0-.7-2.7l-.2-.1a2 2 0 0 1-1-1.7v-.5a2 2 0 0 1 1-1.7l.2-.1a2 2 0 0 0 .7-2.7l-.2-.4a2 2 0 0 0-2.7-.7l-.2.1a2 2 0 0 1-2 0l-.4-.3a2 2 0 0 1-1-1.7V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>';
     const choice = (value, name, label, hint = '') => `<button class="sheet-item${value === 'logout' ? ' sheet-delete' : ''}" type="button" data-account="${value}" aria-label="${label}"><span class="sheet-icon">${name === 'settings' ? cog : icon(name)}</span><span class="sheet-text"><b>${label}</b>${hint ? `<small>${hint}</small>` : ''}</span>${hint ? '<span class="sheet-chevron" aria-hidden="true">&rsaquo;</span>' : ''}</button>`;
     const avatar = root.querySelector('.header-profile').innerHTML;
-    const dialog = modal('Account', `<div class="sheet-who"><span class="header-profile" aria-hidden="true">${avatar}</span><div><strong>${e(state.context.profile?.display_name || 'Your profile')}</strong><small>${e(auth.session.user.email)}</small></div></div><div class="sheet-group">${choice('settings', 'settings', 'Settings', 'Company and account')}</div><div class="sheet-group">${choice('logout', 'logout', 'Sign out')}</div>`);
+    const dialog = modal('Account', `<div class="sheet-who"><span class="header-profile" aria-hidden="true">${avatar}</span><div><strong>${e(state.context.profile?.display_name || 'Your profile')}</strong><small>${e(auth.session.user.email)}</small></div></div><div class="sheet-group">${choice('customers', 'user', 'Customers', 'Names and contacts')}${choice('settings', 'settings', 'Settings', 'Company and account')}</div><div class="sheet-group">${choice('logout', 'logout', 'Sign out')}</div>`);
     dialog.classList.add('order-sheet', 'account-sheet');
     dialog.addEventListener('click', event => {
         // A click on the dialog element itself is a tap on the backdrop.
@@ -193,7 +193,8 @@ function accountMenu() {
         const choice = event.target.closest('[data-account]')?.dataset.account;
         if (!choice) return;
         dialog.close();
-        if (choice === 'logout') auth.signOut().catch(error => showError(root, error.message));
+        if (choice === 'customers') showCustomers();
+        else if (choice === 'logout') auth.signOut().catch(error => showError(root, error.message));
         else openView('settings');
     });
 }
@@ -212,9 +213,12 @@ async function startNew(view) {
     }
     if (state.membership && state.view === view) editor();
 }
-function newCustomer() {
+function showCustomers() {
     cancelWork(); state.view = 'customers'; state.rows = [];
     renderWorkspace();
+}
+function newCustomer() {
+    showCustomers();
     // The page's own button opens the form; phones hide it from view.
     root.querySelector('[data-customer-action=add]').click();
 }

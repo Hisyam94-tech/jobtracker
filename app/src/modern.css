@@ -286,3 +286,23 @@ dialog,.form-dialog{border-radius:18px}
 .revenue-page .revenue-summary small{display:block;margin-top:2px;font-size:11px;color:#667085}
 .revenue-page .period-fixed{cursor:default}
 .revenue-chart-svg text.bar-value{fill:#1e293b;font-weight:600}
+/* Customers: one card each, with call and WhatsApp underneath. */
+.customer-heading{justify-content:flex-start;gap:10px}.customer-heading h3{font-size:22px}.customer-heading>.primary{margin-left:auto}
+.customer-count{font-size:12px;font-weight:600;background:#e8f0fd;color:#0b57d0;border-radius:99px;padding:3px 10px}
+.customer-search{display:flex;align-items:center;gap:0;margin-bottom:12px;background:#fff;border:1px solid #d7dbe2;border-radius:14px}
+.customer-search input{flex:1;min-width:0;min-height:46px;border:0;background:none;box-shadow:none}.workspace .customer-search input[type=search]{padding-left:16px}
+.customer-search button{display:flex;align-items:center;justify-content:center;width:46px;min-height:46px;padding:0;border:0;background:none;color:#475467;cursor:pointer}
+.customer-search svg{width:19px;height:19px}
+.customer-list{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));align-items:start}
+.customer-list>.customer-empty,.customer-list>[role=status]{grid-column:1/-1}
+.customer-card{display:block;padding:0;border:1px solid #e7e9ee;border-radius:18px;background:#fff;overflow:hidden}
+.customer-top{display:flex;gap:12px;align-items:flex-start;padding:14px 12px}
+.customer-avatar{width:42px;height:42px;border-radius:50%;font-size:13px;font-weight:700}
+.customer-avatar.tone-0{background:#e8f0fd;color:#0b57d0}.customer-avatar.tone-1{background:#fdeee6;color:#b4471d}.customer-avatar.tone-2{background:#e6f6ee;color:#146c43}.customer-avatar.tone-3{background:#f1eafd;color:#6b3fc0}
+.customer-copy h4{margin:0 0 2px}.customer-copy p{line-height:1.5}.customer-copy .customer-address{margin-top:0}
+.customer-card .icon-button{border:0;background:none;color:#667085}
+.customer-actions{display:flex;border-top:1px solid #eef0f4}
+.customer-actions a{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;min-height:46px;font-size:13px;font-weight:600;color:#0b57d0;text-decoration:none}
+.customer-actions a+a{border-left:1px solid #eef0f4}.customer-actions a.customer-whatsapp{color:#146c43}
+.customer-actions svg{width:18px;height:18px}
+@media(max-width:767px){.workspace .customers-panel{padding:0;border:0;background:none;box-shadow:none}.customer-heading{flex-direction:row;align-items:center;margin-bottom:12px}}

@@ -209,3 +209,9 @@ test('a year of revenue is read page by page until nothing is left', async () =>
     assert.deepEqual(offsets, [0, 1000, 1500]);
     await assert.rejects(repo.yearRevenue(company.id, '2025-01-01', '2026-12-30'), /up to one year/);
 });
+
+test('the customer search box picks the field and WhatsApp numbers get a country code', async () => {
+    const {searchFieldFor, whatsappNumber} = await import('../src/customers.js');
+    assert.deepEqual(['Alex', 'alex@', '012-345', '+60 12'].map(searchFieldFor), ['customer_name', 'email', 'phone', 'phone']);
+    assert.deepEqual(['012-345 6789', '+65 9123 4567', '60123456789', '123'].map(whatsappNumber), ['60123456789', '6591234567', '60123456789', '']);
+});
