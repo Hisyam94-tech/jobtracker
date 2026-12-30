@@ -11,7 +11,7 @@ import {Repository} from './data.js?v=12';
 import {avatarUrl, mountPicture, pictureField, removeAvatar} from './avatar.js';
 import {escapeHtml as e, money, icon, iconButton, field, modal, submitForm, showError, statusLabel} from './ui.js';
 import {TEMPLATES, openInvoice} from './invoice.js?v=11';
-import {logo, navigation, homeHtml, listHtml, rowsHtml, reportHtml, summarizeRevenue, reportResultHtml, initials, TREND_MODES, trendBuckets, trendPoints, trendHtml} from './workspace-view.js?v=13';
+import {logo, navigation, homeHtml, listHtml, rowsHtml, reportHtml, summarizeRevenue, reportResultHtml, initials, TREND_MODES, trendBuckets, trendPoints, trendHtml} from './workspace-view.js?v=14';
 
 const root = document.querySelector('#app');
 const state = {context: null, membership: null, view: 'home', rows: [], search: '', status: '', cursors: [null], page: 0, hasNext: false, generation: 0, controller: null};

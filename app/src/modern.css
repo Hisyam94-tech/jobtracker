@@ -306,3 +306,4 @@ dialog,.form-dialog{border-radius:18px}
 .customer-actions a+a{border-left:1px solid #eef0f4}.customer-actions a.customer-whatsapp{color:#146c43}
 .customer-actions svg{width:18px;height:18px}
 @media(max-width:767px){.workspace .customers-panel{padding:0;border:0;background:none;box-shadow:none}.customer-heading{flex-direction:row;align-items:center;margin-bottom:12px}}
+.revenue-chart-svg .chart-bar.other{fill:#98a2b3}

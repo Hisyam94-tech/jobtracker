@@ -215,3 +215,11 @@ test('the customer search box picks the field and WhatsApp numbers get a country
     assert.deepEqual(['Alex', 'alex@', '012-345', '+60 12'].map(searchFieldFor), ['customer_name', 'email', 'phone', 'phone']);
     assert.deepEqual(['012-345 6789', '+65 9123 4567', '60123456789', '123'].map(whatsappNumber), ['60123456789', '6591234567', '60123456789', '']);
 });
+
+test('revenue by customer ranks customers, joins repeat names and groups the rest', async () => {
+    const {customerTotals} = await import('../src/workspace-view.js');
+    const order = (customer_name, cents) => ({customer_name, cents});
+    const rows = customerTotals([order('Alex', 100), order(' alex ', 50), order('B', 500), order('C', 40), order('D', 30), order('E', 20), order('F', 10), order('G', 5)]);
+    assert.deepEqual(rows.map(row => [row.name, row.cents, row.repairs]), [['B', 500, 1], ['Alex', 150, 2], ['C', 40, 1], ['D', 30, 1], ['E', 20, 1], ['Other customers (2)', 15, 2]]);
+    assert.equal(customerTotals([order('A', 1), order('B', 2), order('C', 3), order('D', 4), order('E', 5), order('F', 6)]).length, 6);
+});

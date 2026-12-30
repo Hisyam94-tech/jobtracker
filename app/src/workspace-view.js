@@ -101,7 +101,8 @@ export function trendBuckets(mode, to) {
 export function trendPoints(buckets, days) {
     return buckets.map(bucket => ({...bucket, cents: days.reduce((sum, [date, cents]) => date >= bucket.from && date <= bucket.to ? sum + cents : sum, 0)}));
 }
-export function trendHtml(points, mode) {
+// Upright bars with the amount on top of each and one or two lines of label underneath.
+function barChartSvg(points, description) {
     const highest = Math.max(1, ...points.map(point => point.cents / 100));
     const rawStep = highest/4, magnitude = 10 ** Math.floor(Math.log10(rawStep));
     const step = Math.ceil(rawStep/magnitude)*magnitude, ceiling = step*4;
@@ -115,12 +116,38 @@ export function trendHtml(points, mode) {
     const amount = value => new Intl.NumberFormat('en-MY', value >= 10000 ? {notation: 'compact', maximumFractionDigits: 1} : {maximumFractionDigits: value >= 1000 ? 0 : 2}).format(value);
     const bars = points.map((point, i) => {
         const barHeight=(point.cents/100)/ceiling*height, barWidth=Math.min(30,stride*.62), x=left+i*stride+(stride-barWidth)/2;
-        return `${point.cents>0?`<rect x="${x}" y="${top+height-barHeight}" width="${barWidth}" height="${barHeight}" rx="3" class="chart-bar"><title>${e(point.title)}: ${e(money(point.cents/100))}</title></rect><text class="bar-value" x="${left+(i+.5)*stride}" y="${top+height-barHeight-5}" text-anchor="middle">${e(amount(point.cents/100))}</text>`:''}<text x="${left+(i+.5)*stride}" y="${top+height+20}" text-anchor="middle">${e(point.label)}</text>`;
+        return `${point.cents>0?`<rect x="${x}" y="${top+height-barHeight}" width="${barWidth}" height="${barHeight}" rx="3" class="chart-bar${point.other ? ' other' : ''}"><title>${e(point.title)}: ${e(money(point.cents/100))}</title></rect><text class="bar-value" x="${left+(i+.5)*stride}" y="${top+height-barHeight-5}" text-anchor="middle">${e(amount(point.cents/100))}</text>`:''}${[].concat(point.label).map((line, at) => `<text x="${left+(i+.5)*stride}" y="${top+height+18+at*11}" text-anchor="middle">${e(line)}</text>`).join('')}`;
     }).join('');
+    return `<svg class="revenue-chart-svg" viewBox="0 0 340 195" role="img" aria-label="${e(description)}">${ticks}${bars}</svg>`;
+}
+export function trendHtml(points, mode) {
     const [name, span] = TREND_MODES[mode];
     const empty = points.every(point => !point.cents) ? '<p class="revenue-empty">No completed repairs in this time.</p>' : '';
-    return `<svg class="revenue-chart-svg" viewBox="0 0 340 195" role="img" aria-label="${name} revenue in Malaysian ringgit, ${span.toLowerCase()}. Expand totals below for exact values.">${ticks}${bars}</svg>${empty}<details class="daily-totals"><summary>View ${name.toLowerCase()} totals</summary><table class="daily-revenue"><thead><tr><th>${mode === 'daily' ? 'Date received' : mode === 'weekly' ? 'Work week' : 'Month'}</th><th>Revenue</th></tr></thead><tbody>${points.map(point => `<tr><td>${e(point.title)}</td><td>${e(money(point.cents/100))}</td></tr>`).join('')}</tbody></table></details>`;
+    return `${barChartSvg(points, `${name} revenue in Malaysian ringgit, ${span.toLowerCase()}. Expand totals below for exact values.`)}${empty}<details class="daily-totals"><summary>View ${name.toLowerCase()} totals</summary><table class="daily-revenue"><thead><tr><th>${mode === 'daily' ? 'Date received' : mode === 'weekly' ? 'Work week' : 'Month'}</th><th>Revenue</th></tr></thead><tbody>${points.map(point => `<tr><td>${e(point.title)}</td><td>${e(money(point.cents/100))}</td></tr>`).join('')}</tbody></table></details>`;
+}
+// The biggest customers first; everyone past the limit is added up in one last row.
+export function customerTotals(orders, limit = 5) {
+    const totals = new Map();
+    for (const order of orders) {
+        const name = String(order.customer_name || '').trim() || 'No name', key = name.toLowerCase();
+        const entry = totals.get(key) || {name, cents: 0, repairs: 0};
+        entry.cents += order.cents; entry.repairs += 1; totals.set(key, entry);
+    }
+    const sorted = [...totals.values()].sort((a, b) => b.cents - a.cents || a.name.localeCompare(b.name));
+    if (sorted.length <= limit + 1) return sorted;
+    const rest = sorted.slice(limit);
+    return [...sorted.slice(0, limit), {name: `Other customers (${rest.length})`, other: true,
+        cents: rest.reduce((sum, entry) => sum + entry.cents, 0), repairs: rest.reduce((sum, entry) => sum + entry.repairs, 0)}];
+}
+function customerChartHtml(orders) {
+    const rows = customerTotals(orders);
+    // A narrow bar has room for two short lines, so names are cut to fit; the table has them in full.
+    const fit = word => Array.from(word).length > 8 ? Array.from(word).slice(0, 7).join('') + '\u2026' : word;
+    const points = rows.map(row => ({cents: row.cents, other: row.other, title: row.name,
+        label: row.other ? ['Others'] : row.name.split(/\s+/).slice(0, 2).map(fit)}));
+    const body = rows.length ? `${barChartSvg(points, 'Revenue in Malaysian ringgit by customer. Expand totals below for full names and values.')}<details class="daily-totals"><summary>View customer totals</summary><table class="daily-revenue"><thead><tr><th>Customer</th><th>Revenue</th></tr></thead><tbody>${rows.map(row => `<tr><td>${e(row.name)} (${row.repairs})</td><td>${e(money(row.cents/100))}</td></tr>`).join('')}</tbody></table></details>` : '<p class="revenue-empty">No completed repairs in this period.</p>';
+    return `<section class="revenue-chart revenue-customers"><header class="revenue-chart-heading"><div><h2>Revenue by Customer</h2><small>Top 5 this year</small></div><span class="revenue-chart-unit">RM</span></header>${body}</section>`;
 }
 export function reportResultHtml(report, range, pending = {total: 0, orders: []}) {
-    return `<div class="revenue-summary"><div class="revenue-total"><p>Total Revenue</p><strong>${e(money(report.total/100))}</strong></div><div><p>Completed repairs</p><strong>${report.orders.length}</strong></div><div><p>Pending Payment</p><strong>${e(money(pending.total/100))}</strong><small>${pending.orders.length} ${pending.orders.length === 1 ? 'repair' : 'repairs'}</small></div></div><section class="revenue-chart"><header class="revenue-chart-heading"><div><h2>Revenue Trend</h2><small id="trend-span"></small></div><span class="revenue-chart-unit">RM</span><button type="button" class="trend-menu" data-action="trend-menu" aria-label="Change trend view" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></button></header><div id="trend-body"><p class="revenue-empty" role="status">Loading trend...</p></div></section><section class="revenue-breakdown"><h2>Revenue Breakdown</h2>${report.orders.length?report.orders.map(row=>`<div class="revenue-line"><span><strong>${e(row.customer_name)}</strong><small>${e(row.order_number)} &middot; ${e(row.date_received)}</small></span><strong>${e(money(row.cents/100))}</strong></div>`).join(''):'<p class="revenue-empty">No completed repairs.</p>'}</section>`;
+    return `<div class="revenue-summary"><div class="revenue-total"><p>Total Revenue</p><strong>${e(money(report.total/100))}</strong></div><div><p>Completed repairs</p><strong>${report.orders.length}</strong></div><div><p>Pending Payment</p><strong>${e(money(pending.total/100))}</strong><small>${pending.orders.length} ${pending.orders.length === 1 ? 'repair' : 'repairs'}</small></div></div><section class="revenue-chart"><header class="revenue-chart-heading"><div><h2>Revenue Trend</h2><small id="trend-span"></small></div><span class="revenue-chart-unit">RM</span><button type="button" class="trend-menu" data-action="trend-menu" aria-label="Change trend view" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></button></header><div id="trend-body"><p class="revenue-empty" role="status">Loading trend...</p></div></section>${customerChartHtml(report.orders)}<section class="revenue-breakdown"><h2>Revenue Breakdown</h2>${report.orders.length?report.orders.map(row=>`<div class="revenue-line"><span><strong>${e(row.customer_name)}</strong><small>${e(row.order_number)} &middot; ${e(row.date_received)}</small></span><strong>${e(money(row.cents/100))}</strong></div>`).join(''):'<p class="revenue-empty">No completed repairs.</p>'}</section>`;
 }
