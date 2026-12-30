@@ -160,7 +160,7 @@ class MockSupabase:
             count = 0 if query['company_id'] == 'eq.'+OTHER else 1
             return reply([{'id':record['id']}] if count else [], extra_headers={'Content-Range':f'0-0/{count}'})
         if query.get('limit') == '501':
-            assert query['status'] == 'eq.completed'
+            assert query['status'] in ('eq.completed', 'eq.Pending-Payment')
             assert 'date_received.gte.' in query['and'] and 'date_received.lte.' in query['and']
             if self.scenario == 'report-overflow': return reply([self.order] * 501)
             return reply([self.order] if query['company_id']=='eq.'+COMPANY else [])

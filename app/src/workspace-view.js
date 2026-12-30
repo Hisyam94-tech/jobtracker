@@ -69,37 +69,56 @@ export function summarizeRevenue(rows) {
     });
     return {total, days: [...days].sort(([a],[b])=>a.localeCompare(b)), orders};
 }
-export function revenueChartHtml(report, range) {
-    // Show every date in the selected range, including days with no revenue.
-    // At most 31 daily buckets are requested by the repository.
-    const from = range?.from || report.days[0]?.[0];
-    const to = range?.to || report.days.at(-1)?.[0];
-    const values = new Map(report.days);
-    const days = [];
-    if (from && to) {
-        const end = new Date(to + 'T00:00:00Z');
-        for (let date = new Date(from + 'T00:00:00Z'); date <= end && days.length < 31; date.setUTCDate(date.getUTCDate()+1)) {
-            const key = date.toISOString().slice(0,10);
-            days.push([key,values.get(key)||0]);
-        }
-    }
-    const highest = Math.max(1,...days.map(([,cents])=>cents/100));
+export const TREND_MODES = {daily: ['Daily', 'Last 7 days'], weekly: ['Weekly', 'Last 8 work weeks'], monthly: ['Monthly', 'Last 6 months']};
+const DAY = 86400000;
+const toDay = value => Date.parse(value + 'T00:00:00Z');
+const isoDay = time => new Date(time).toISOString().slice(0, 10);
+const shortDay = (time, options = {day: 'numeric', month: 'short'}) => new Date(time).toLocaleDateString('en-GB', {...options, timeZone: 'UTC'});
+// ISO 8601 work week: weeks start on Monday and WW01 holds the year's first Thursday.
+export function workWeek(value) {
+    const date = new Date(toDay(value));
+    date.setUTCDate(date.getUTCDate() + 3 - (date.getUTCDay() + 6) % 7);
+    return 1 + Math.floor((date - Date.UTC(date.getUTCFullYear(), 0, 1)) / (7 * DAY));
+}
+// The bars of the trend chart, oldest first, finishing on the given date.
+export function trendBuckets(mode, to) {
+    const end = toDay(to);
+    if (mode === 'monthly') return Array.from({length: 6}, (_, index) => {
+        const last = new Date(end), year = last.getUTCFullYear(), month = last.getUTCMonth() - 5 + index;
+        const from = Date.UTC(year, month, 1), until = Math.min(end, Date.UTC(year, month + 1, 0));
+        return {from: isoDay(from), to: isoDay(until), label: shortDay(from, {month: 'short'}), title: shortDay(from, {month: 'long', year: 'numeric'})};
+    });
+    if (mode === 'weekly') return Array.from({length: 8}, (_, index) => {
+        const monday = end - (new Date(end).getUTCDay() + 6) % 7 * DAY - (7 - index) * 7 * DAY;
+        const from = isoDay(monday), until = Math.min(end, monday + 6 * DAY), label = 'WW' + String(workWeek(from)).padStart(2, '0');
+        return {from, to: isoDay(until), label, title: `${label} (${shortDay(monday)} - ${shortDay(until)})`};
+    });
+    return Array.from({length: 7}, (_, index) => {
+        const time = end - (6 - index) * DAY, day = isoDay(time);
+        return {from: day, to: day, label: shortDay(time), title: shortDay(time, {weekday: 'short', day: 'numeric', month: 'short'})};
+    });
+}
+export function trendPoints(buckets, days) {
+    return buckets.map(bucket => ({...bucket, cents: days.reduce((sum, [date, cents]) => date >= bucket.from && date <= bucket.to ? sum + cents : sum, 0)}));
+}
+export function trendHtml(points, mode) {
+    const highest = Math.max(1, ...points.map(point => point.cents / 100));
     const rawStep = highest/4, magnitude = 10 ** Math.floor(Math.log10(rawStep));
     const step = Math.ceil(rawStep/magnitude)*magnitude, ceiling = step*4;
     const axis = value => new Intl.NumberFormat('en-MY',{notation: value>=10000?'compact':'standard',maximumFractionDigits:value<1?2:1}).format(value);
-    const left=42, top=12, width=284, height=150, stride=width/Math.max(1,days.length);
+    const left=42, top=12, width=284, height=150, stride=width/Math.max(1,points.length);
     const ticks = Array.from({length:5},(_,i)=>{
         const y=top+height-i*height/4;
         return `<line x1="${left}" y1="${y}" x2="${left+width}" y2="${y}" class="chart-grid"/><text x="${left-7}" y="${y+3}" text-anchor="end">${e(axis(step*i))}</text>`;
     }).join('');
-    const labelEvery = Math.max(1,Math.ceil(days.length/5));
-    const bars = days.map(([date,cents],i)=>{
-        const barHeight=(cents/100)/ceiling*height, barWidth=Math.min(30,stride*.72), x=left+i*stride+(stride-barWidth)/2;
-        const label=new Date(date+'T12:00:00Z').toLocaleDateString('en-GB',{day:'numeric',month:'short',timeZone:'UTC'});
-        return `${cents>0?`<rect x="${x}" y="${top+height-barHeight}" width="${barWidth}" height="${barHeight}" rx="2" class="chart-bar"><title>${e(label)}: ${e(money(cents/100))}</title></rect>`:''}${i%labelEvery===0?`<text x="${left+(i+.5)*stride}" y="${top+height+20}" text-anchor="middle">${e(label)}</text>`:''}`;
+    const bars = points.map((point, i) => {
+        const barHeight=(point.cents/100)/ceiling*height, barWidth=Math.min(30,stride*.62), x=left+i*stride+(stride-barWidth)/2;
+        return `${point.cents>0?`<rect x="${x}" y="${top+height-barHeight}" width="${barWidth}" height="${barHeight}" rx="3" class="chart-bar"><title>${e(point.title)}: ${e(money(point.cents/100))}</title></rect>`:''}<text x="${left+(i+.5)*stride}" y="${top+height+20}" text-anchor="middle">${e(point.label)}</text>`;
     }).join('');
-    return `<svg class="revenue-chart-svg" viewBox="0 0 340 195" role="img" aria-label="Daily revenue in Malaysian ringgit from ${e(from)} to ${e(to)}. Expand daily totals below for exact values.">${ticks}${bars}</svg>`;
+    const [name, span] = TREND_MODES[mode];
+    const empty = points.every(point => !point.cents) ? '<p class="revenue-empty">No completed repairs in this time.</p>' : '';
+    return `<svg class="revenue-chart-svg" viewBox="0 0 340 195" role="img" aria-label="${name} revenue in Malaysian ringgit, ${span.toLowerCase()}. Expand totals below for exact values.">${ticks}${bars}</svg>${empty}<details class="daily-totals"><summary>View ${name.toLowerCase()} totals</summary><table class="daily-revenue"><thead><tr><th>${mode === 'daily' ? 'Date received' : mode === 'weekly' ? 'Work week' : 'Month'}</th><th>Revenue</th></tr></thead><tbody>${points.map(point => `<tr><td>${e(point.title)}</td><td>${e(money(point.cents/100))}</td></tr>`).join('')}</tbody></table></details>`;
 }
-export function reportResultHtml(report, range) {
-    return `<div class="revenue-summary"><div class="revenue-total"><p>Total Revenue</p><strong>${e(money(report.total/100))}</strong></div><div><p>Completed repairs</p><strong>${report.orders.length}</strong></div><div><p>Average per repair</p><strong>${e(money(report.orders.length?report.total/100/report.orders.length:0))}</strong></div></div><section class="revenue-chart"><header class="revenue-chart-heading"><h2>Revenue Trend</h2><span class="revenue-chart-unit">RM</span></header>${report.days.length?`${revenueChartHtml(report,range)}<details class="daily-totals"><summary>View daily totals</summary><table class="daily-revenue"><thead><tr><th>Date received</th><th>Revenue</th></tr></thead><tbody>${report.days.map(([date,value])=>`<tr><td>${e(date)}</td><td>${e(money(value/100))}</td></tr>`).join('')}</tbody></table></details>`:'<p class="revenue-empty">No completed repairs in this period.</p>'}</section><section class="revenue-breakdown"><h2>Revenue Breakdown</h2>${report.orders.length?report.orders.map(row=>`<div class="revenue-line"><span><strong>${e(row.customer_name)}</strong><small>${e(row.order_number)} &middot; ${e(row.date_received)}</small></span><strong>${e(money(row.cents/100))}</strong></div>`).join(''):'<p class="revenue-empty">No completed repairs.</p>'}</section>`;
+export function reportResultHtml(report, range, pending = {total: 0, orders: []}) {
+    return `<div class="revenue-summary"><div class="revenue-total"><p>Total Revenue</p><strong>${e(money(report.total/100))}</strong></div><div><p>Completed repairs</p><strong>${report.orders.length}</strong></div><div><p>Pending Payment</p><strong>${e(money(pending.total/100))}</strong><small>${pending.orders.length} ${pending.orders.length === 1 ? 'repair' : 'repairs'}</small></div></div><section class="revenue-chart"><header class="revenue-chart-heading"><div><h2>Revenue Trend</h2><small id="trend-span"></small></div><span class="revenue-chart-unit">RM</span><button type="button" class="trend-menu" data-action="trend-menu" aria-label="Change trend view" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></button></header><div id="trend-body"><p class="revenue-empty" role="status">Loading trend...</p></div></section><section class="revenue-breakdown"><h2>Revenue Breakdown</h2>${report.orders.length?report.orders.map(row=>`<div class="revenue-line"><span><strong>${e(row.customer_name)}</strong><small>${e(row.order_number)} &middot; ${e(row.date_received)}</small></span><strong>${e(money(row.cents/100))}</strong></div>`).join(''):'<p class="revenue-empty">No completed repairs.</p>'}</section>`;
 }
