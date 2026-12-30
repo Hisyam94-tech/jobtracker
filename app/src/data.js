@@ -155,6 +155,23 @@ export class Repository {
         if (rows.length > 500) throw new Error('More than 500 repairs in this range. Choose fewer days to see an accurate total.');
         return rows;
     }
+    // A whole year is read in pages until the server has nothing more, so no total is cut short.
+    async yearRevenue(company, from, to, signal, status = 'completed') {
+        const datePattern = /^\d{4}-\d{2}-\d{2}$/;
+        const start = Date.parse(from), end = Date.parse(to);
+        if (!datePattern.test(from) || !datePattern.test(to) || !Number.isFinite(start) || !Number.isFinite(end) || end < start || end - start > 366 * 86400000) {
+            throw new Error('Choose a report range of up to one year.');
+        }
+        const rows = [];
+        for (;;) {
+            const page = await this.request(TABLES.orders, {select: 'id,order_number,customer_name,date_received,components_changed,service',
+                company_id: 'eq.' + company, status: 'eq.' + status,
+                and: `(date_received.gte.${from},date_received.lte.${to})`, order: 'date_received.asc,id.asc', limit: 1000, offset: rows.length}, {signal});
+            if (!page.length) return rows;
+            rows.push(...page);
+            if (rows.length > 10000) throw new Error('More than 10,000 repairs in one year, which is too many to total here.');
+        }
+    }
     async updateProfile(user, displayName, expectedUpdatedAt, phone) {
         const rows = await this.request('jobtracker_profiles', {user_id: 'eq.' + user, updated_at: 'eq.' + expectedUpdatedAt, select: 'user_id,display_name,phone,avatar_path,setup_completed_at,updated_at'},
             {method: 'PATCH', headers: {Prefer: 'return=representation'}, body: {display_name: displayName, ...(phone !== undefined ? {phone} : {})}});

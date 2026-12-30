@@ -284,3 +284,4 @@ dialog,.form-dialog{border-radius:18px}
 .revenue-chart-heading .trend-menu{display:flex;align-items:center;justify-content:center;width:40px;height:40px;min-height:40px;padding:0;margin-right:-8px;border:0;background:none;color:#475467;cursor:pointer}
 .trend-menu svg{width:20px;height:20px;fill:currentColor;stroke:none}
 .revenue-page .revenue-summary small{display:block;margin-top:2px;font-size:11px;color:#667085}
+.revenue-page .period-fixed{cursor:default}
