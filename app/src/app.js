@@ -18,7 +18,7 @@ const root = document.querySelector('#app');
 const state = {context: null, membership: null, view: 'home', rows: [], search: '', status: '', cursors: [null], page: 0, hasNext: false, generation: 0, controller: null};
 let auth, repository, uploadPicture, disposeCustomers, disposeUserAdmin, disposePasskeys, companyPad;
 const errorBox = '<p class="error" data-error role="alert" hidden></p>';
-const workspaceLoader = '<div class="workspace-loader" role="status" aria-label="Loading JobTracker"><img src="./src/assets/jobtracker.png?v=2" alt="" width="64" height="64"><span class="workspace-loader-spinner" aria-hidden="true"></span></div>';
+const workspaceLoader = '<div class="workspace-loader" role="status" aria-label="Loading"><svg class="orbit" width="110" height="110" viewBox="-20 -20 140 140" aria-hidden="true" focusable="false"><g transform="translate(10 10) scale(.8)"><path fill="#0B57D0" d="M18 10H68L92 34V82Q92 90 84 90H18Q10 90 10 82V18Q10 10 18 10Z"/><circle fill="#fff" cx="30" cy="31" r="8"/><path fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" d="M30 59 44 73 73 44"/></g><circle class="orbit-track" cx="50" cy="50" r="65"/><circle class="orbit-arc" cx="50" cy="50" r="65"/></svg></div>';
 const brand = `${logo}<span>JobTracker</span>`;
 // Kept here, not in ui.js, so a phone with a cached ui.js still shows it.
 const faceIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3M8 9v1.5M16 9v1.5M12 9v4h-1M8.5 16c2 1.5 5 1.5 7 0"/></svg>';
