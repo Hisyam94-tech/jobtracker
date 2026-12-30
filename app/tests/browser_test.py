@@ -276,11 +276,11 @@ def run():
         page.get_by_role('button',name='Save changes',exact=True).click()
         page.locator('dialog').wait_for(state='detached')
         assert mock.part['quantity']==9
-        page.get_by_role('button',name='Company settings',exact=True).click()
+        page.get_by_role('button',name='Account menu',exact=True).click();page.get_by_role('button',name='Settings',exact=True).click()
         page.get_by_label('Invoice style').select_option('modern_v1')
         page.get_by_role('button',name='Save company details',exact=True).click()
         expect(page.get_by_text('Company details saved.',exact=True)).to_be_visible()
-        page.get_by_role('button',name='Sign out',exact=True).click()
+        page.get_by_role('button',name='Account menu',exact=True).click();page.get_by_role('button',name='Sign out',exact=True).click()
         expect(page.get_by_role('heading',name='Sign in')).to_be_visible()
         assert page.evaluate('sessionStorage.length')==0
         assert not page.errors,page.errors

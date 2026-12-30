@@ -12,7 +12,7 @@ import {Repository} from './data.js?v=9';
 import {avatarUrl, mountPicture, pictureField, removeAvatar} from './avatar.js';
 import {escapeHtml as e, money, icon, iconButton, field, modal, submitForm, showError, statusLabel} from './ui.js';
 import {TEMPLATES, openInvoice} from './invoice.js?v=11';
-import {logo, navigation, homeHtml, listHtml, rowsHtml, reportHtml, summarizeRevenue, reportResultHtml} from './workspace-view.js?v=8';
+import {logo, navigation, homeHtml, listHtml, rowsHtml, reportHtml, summarizeRevenue, reportResultHtml, initials} from './workspace-view.js?v=9';
 
 const root = document.querySelector('#app');
 const state = {context: null, membership: null, view: 'home', rows: [], search: '', status: '', cursors: [null], page: 0, hasNext: false, generation: 0, controller: null};
@@ -136,7 +136,7 @@ function renderWorkspace() {
     const memberships = state.context.memberships.filter(m => m.status === 'active' && m.company?.status === 'active');
     const report = state.reportRange || monthRange();
     const content = state.view === 'settings' ? settingsHtml() : state.view === 'customers' ? `<section class="settings-panel">${customersHtml()}</section>` : state.view === 'home' ? homeHtml(state.context.profile,state.membership.role,company().name) : state.view === 'revenue' ? reportHtml(report.from,report.to) : listHtml(state);
-    root.innerHTML = `<div class="workspace">${navigation(state.view,state.status)}<section class="main-panel main-content"><header class="topbar"><button class="header-home" data-action="navigate" data-view="home" aria-label="Go to Home">${logo}</button><strong>JOBTRACKER</strong><div class="header-actions"><button class="header-settings" data-action="navigate" data-view="settings" aria-label="Company settings">${icon('settings')}</button></div></header><div class="company-strip"><label class="sr-only" for="company-select">Company</label><select id="company-select">${memberships.map(m=>`<option value="${e(m.company_id)}" ${m.company_id===company().id?'selected':''}>${e(m.company.name)}</option>`).join('')}</select>${iconButton('logout','logout','Sign out')}</div><div class="page-content">${errorBox}<div id="workspace-content" class="view-${state.view}">${content}</div></div></section></div>`;
+    root.innerHTML = `<div class="workspace">${navigation(state.view,state.status)}<section class="main-panel main-content"><header class="topbar"><button class="header-home" data-action="navigate" data-view="home" aria-label="Go to Home">${logo}</button><strong>JOBTRACKER</strong><div class="header-actions"><button type="button" class="header-profile" data-action="account-menu" aria-label="Account menu" aria-haspopup="dialog"><span aria-hidden="true">${e(initials(state.context.profile?.display_name) || '?')}</span></button></div></header><div class="company-strip"><label class="sr-only" for="company-select">Company</label><select id="company-select">${memberships.map(m=>`<option value="${e(m.company_id)}" ${m.company_id===company().id?'selected':''}>${e(m.company.name)}</option>`).join('')}</select>${iconButton('logout','logout','Sign out')}</div><div class="page-content">${errorBox}<div id="workspace-content" class="view-${state.view}">${content}</div></div></section></div>`;
     if (state.view === 'customers') disposeCustomers = mountCustomers(root.querySelector('.customer-settings'), repository, company().id, {contacts: isServiceReport()});
     if (state.view === 'settings') {
         const usersTab = root.querySelector('[data-tab=users]');
@@ -144,6 +144,7 @@ function renderWorkspace() {
         disposePasskeys = mountPasskeys(root.querySelector('[data-passkeys]'), auth);
     }
     if (state.view === 'home') showHomePicture();
+    showHeaderPicture();
     const canvas = root.querySelector('[data-company-pad]');
     companyPad = canvas ? signaturePad(canvas) : null;
     const style = root.querySelector('[data-form=company] [name=template]');
@@ -157,6 +158,33 @@ async function showHomePicture() {
     if (!url || !frame?.isConnected) return;
     const image = new Image(); image.src = url; image.alt = ''; image.className = 'home-avatar';
     frame.replaceChildren(image);
+}
+async function showHeaderPicture() {
+    const frame = root.querySelector('.header-profile');
+    const url = await avatarUrl(auth, state.context.profile?.avatar_path).catch(() => '');
+    if (!url || !frame?.isConnected) return;
+    const image = new Image(); image.src = url; image.alt = '';
+    frame.replaceChildren(image);
+}
+function accountMenu() {
+    const cog = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12.2 2h-.4a2 2 0 0 0-2 2v.2a2 2 0 0 1-1 1.7l-.4.3a2 2 0 0 1-2 0l-.2-.1a2 2 0 0 0-2.7.7l-.2.4a2 2 0 0 0 .7 2.7l.2.1a2 2 0 0 1 1 1.7v.5a2 2 0 0 1-1 1.7l-.2.1a2 2 0 0 0-.7 2.7l.2.4a2 2 0 0 0 2.7.7l.2-.1a2 2 0 0 1 2 0l.4.3a2 2 0 0 1 1 1.7v.2a2 2 0 0 0 2 2h.4a2 2 0 0 0 2-2v-.2a2 2 0 0 1 1-1.7l.4-.3a2 2 0 0 1 2 0l.2.1a2 2 0 0 0 2.7-.7l.2-.4a2 2 0 0 0-.7-2.7l-.2-.1a2 2 0 0 1-1-1.7v-.5a2 2 0 0 1 1-1.7l.2-.1a2 2 0 0 0 .7-2.7l-.2-.4a2 2 0 0 0-2.7-.7l-.2.1a2 2 0 0 1-2 0l-.4-.3a2 2 0 0 1-1-1.7V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>';
+    const choice = (value, name, label, hint = '') => `<button class="sheet-item${value === 'logout' ? ' sheet-delete' : ''}" type="button" data-account="${value}" aria-label="${label}"><span class="sheet-icon">${name === 'settings' ? cog : icon(name)}</span><span class="sheet-text"><b>${label}</b>${hint ? `<small>${hint}</small>` : ''}</span>${hint ? '<span class="sheet-chevron" aria-hidden="true">&rsaquo;</span>' : ''}</button>`;
+    const avatar = root.querySelector('.header-profile').innerHTML;
+    const dialog = modal('Account', `<div class="sheet-who"><span class="header-profile" aria-hidden="true">${avatar}</span><div><strong>${e(state.context.profile?.display_name || 'Your profile')}</strong><small>${e(auth.session.user.email)}</small></div></div><div class="sheet-group">${choice('settings', 'settings', 'Settings', 'Company and account')}</div><div class="sheet-group">${choice('logout', 'logout', 'Sign out')}</div>`);
+    dialog.classList.add('order-sheet', 'account-sheet');
+    dialog.addEventListener('click', event => {
+        // A click on the dialog element itself is a tap on the backdrop.
+        if (event.target === dialog) { dialog.close(); return; }
+        const choice = event.target.closest('[data-account]')?.dataset.account;
+        if (!choice) return;
+        dialog.close();
+        if (choice === 'logout') auth.signOut().catch(error => showError(root, error.message));
+        else openView('settings');
+    });
+}
+function openView(view, status = '') {
+    cancelWork(); state.view = view; state.search = ''; state.status = status; state.page = 0; state.cursors = [null]; state.rows = [];
+    renderWorkspace(); loadView();
 }
 async function startNewOrder() {
     if (state.view !== 'orders') {
@@ -730,8 +758,7 @@ root.addEventListener('click', async event => {
             case 'settings-tab': showSettingsTab(button.dataset.tab); break;
             case 'change-password': cancelWork(); state.rows = []; passwordSetup(); break;
             case 'navigate': {
-                cancelWork(); state.view = button.dataset.view; state.search = ''; state.status = button.dataset.status || '';  state.page = 0; state.cursors = [null]; state.rows = [];
-                renderWorkspace(); loadView(); break;
+                openView(button.dataset.view, button.dataset.status || ''); break;
             }
             case 'filter-status': {
                 cancelWork(); state.status = button.dataset.status; state.page = 0; state.cursors = [null];
@@ -741,6 +768,7 @@ root.addEventListener('click', async event => {
             case 'add-menu': addMenu(); break;
             case 'report-range': reportRangeDialog(); break;
             case 'edit-profile': editProfile(); break;
+            case 'account-menu': accountMenu(); break;
             case 'refresh': await loadList(); break;
             case 'new': editor(); break;
             case 'previous': state.page--; await loadList(); break;

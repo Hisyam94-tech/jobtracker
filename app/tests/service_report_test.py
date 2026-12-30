@@ -65,7 +65,7 @@ def run():
             page.get_by_role('button', name='Sign in', exact=True).click()
             expect(page.get_by_role('heading', name='Overview')).to_be_visible()
 
-            page.get_by_role('button', name='Company settings', exact=True).click()
+            page.get_by_role('button',name='Account menu',exact=True).click();page.get_by_role('button',name='Settings',exact=True).click()
             page.locator('[name=logo_file]').set_input_files({'name': 'logo.png', 'mimeType': 'image/png', 'buffer': PNG})
             page.get_by_label('Registration number').fill('2022-0001')
             page.get_by_label('Remarks').fill('Cash terms only.')

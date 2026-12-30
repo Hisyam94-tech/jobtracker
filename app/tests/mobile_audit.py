@@ -78,7 +78,7 @@ class SaveMock(MockSupabase):
 
 def navigate(page,view):
     if page.viewport_size['width']<768:
-        if view=='settings':page.get_by_role('button',name='Company settings',exact=True).click();return
+        if view=='settings':page.get_by_role('button',name='Account menu',exact=True).click();page.get_by_role('button',name='Settings',exact=True).click();return
         page.locator(f'.mobile-tab-bar [data-view={view}]').click()
     else:
         selector=f'.sidebar [data-view={view}]'
