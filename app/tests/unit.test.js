@@ -195,3 +195,17 @@ test('trend buckets cover 7 days, 8 work weeks or 6 months up to the end date', 
     assert.deepEqual([monthly.length, monthly[0].from, monthly.at(-2).to, monthly.at(-1).to], [6, '2026-09-01', '2027-01-31', '2027-02-15']);
     assert.deepEqual(trendPoints(weekly, [['2026-12-28', 100], ['2026-12-30', 50], ['2026-12-27', 7]]).slice(-2).map(point => point.cents), [7, 150]);
 });
+
+test('a year of revenue is read page by page until nothing is left', async () => {
+    const offsets = [];
+    const repo = new Repository({epoch: 0, token: async () => 'token', request: async path => {
+        const url = new URL('https://test.invalid' + path);
+        assert.equal(url.searchParams.get('status'), 'eq.Pending-Payment');
+        const offset = Number(url.searchParams.get('offset'));
+        offsets.push(offset);
+        return offset < 1500 ? Array(Math.min(1000, 1500 - offset)).fill({}) : [];
+    }});
+    assert.equal((await repo.yearRevenue(company.id, '2025-12-31', '2026-12-30', undefined, 'Pending-Payment')).length, 1500);
+    assert.deepEqual(offsets, [0, 1000, 1500]);
+    await assert.rejects(repo.yearRevenue(company.id, '2025-01-01', '2026-12-30'), /up to one year/);
+});

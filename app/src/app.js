@@ -5,14 +5,13 @@ import {mountUserAdmin} from './user-admin.js?v=5';
 import {customersHtml, mountCustomers, customerDialog} from './customers.js?v=3';
 import {attachRepairSuggestions, fillCustomer, showNewCustomer} from './repair-controls.js?v=2';
 import {RepairImages, mountRepairImages} from './repair-images.js?v=3';
-import {openDateRange} from './date-range.js';
 import {Auth} from './auth.js?v=3';
 import {mountPasskeys, passkeyMessage, passkeyDevice, offerPasskey, markPasskeyOffered} from './passkeys.js?v=2';
-import {Repository} from './data.js?v=11';
+import {Repository} from './data.js?v=12';
 import {avatarUrl, mountPicture, pictureField, removeAvatar} from './avatar.js';
 import {escapeHtml as e, money, icon, iconButton, field, modal, submitForm, showError, statusLabel} from './ui.js';
 import {TEMPLATES, openInvoice} from './invoice.js?v=11';
-import {logo, navigation, homeHtml, listHtml, rowsHtml, reportHtml, summarizeRevenue, reportResultHtml, initials, TREND_MODES, trendBuckets, trendPoints, trendHtml} from './workspace-view.js?v=11';
+import {logo, navigation, homeHtml, listHtml, rowsHtml, reportHtml, summarizeRevenue, reportResultHtml, initials, TREND_MODES, trendBuckets, trendPoints, trendHtml} from './workspace-view.js?v=12';
 
 const root = document.querySelector('#app');
 const state = {context: null, membership: null, view: 'home', rows: [], search: '', status: '', cursors: [null], page: 0, hasNext: false, generation: 0, controller: null};
@@ -36,7 +35,7 @@ function cancelWork() {
 }
 function resetData() {
     cancelWork();
-    Object.assign(state, {context: null, membership: null, rows: [], search: '', status: '', cursors: [null], page: 0, hasNext: false, view: 'home', reportRange: null});
+    Object.assign(state, {context: null, membership: null, rows: [], search: '', status: '', cursors: [null], page: 0, hasNext: false, view: 'home'});
 }
 function authLayout(content) {
     root.innerHTML = `<div class="auth-layout"><section class="auth-content"><div class="auth-card"><a class="auth-brand" href="./">${logo}<span>JobTracker</span></a>${content}</div></section></div>`;
@@ -120,7 +119,7 @@ function selectCompany(id) {
     const membership = state.context.memberships.find(m => m.company_id === id && m.status === 'active' && m.company?.status === 'active');
     if (!membership) throw new Error('Company access is unavailable.');
     cancelWork();
-    Object.assign(state, {membership, view: 'home', settingsTab: 'company', search: '', status: '', page: 0, cursors: [null], rows: [], reportRange: null});
+    Object.assign(state, {membership, view: 'home', settingsTab: 'company', search: '', status: '', page: 0, cursors: [null], rows: []});
     if (needsSetup()) return welcome();
     renderWorkspace();
     loadView();
@@ -129,12 +128,19 @@ function monthRange() {
     const today = localDate();
     return {from: today.slice(0, 8) + '01', to: today};
 }
+// The Revenue page always totals the last 12 months, ending today.
+function yearRange() {
+    const to = localDate(), start = new Date(to + 'T00:00:00Z');
+    start.setUTCFullYear(start.getUTCFullYear() - 1);
+    start.setUTCDate(start.getUTCDate() + 1);
+    return {from: start.toISOString().slice(0, 10), to};
+}
 function renderWorkspace() {
     disposeCustomers?.(); disposeCustomers = null;
     disposeUserAdmin?.(); disposeUserAdmin = null;
     disposePasskeys?.(); disposePasskeys = null;
     const memberships = state.context.memberships.filter(m => m.status === 'active' && m.company?.status === 'active');
-    const report = state.reportRange || monthRange();
+    const report = yearRange();
     const content = state.view === 'settings' ? settingsHtml() : state.view === 'customers' ? `<section class="settings-panel">${customersHtml()}</section>` : state.view === 'home' ? homeHtml(state.context.profile,state.membership.role,company().name) : state.view === 'revenue' ? reportHtml(report.from,report.to) : listHtml(state);
     root.innerHTML = `<div class="workspace">${navigation(state.view,state.status)}<section class="main-panel main-content"><header class="topbar"><button class="header-home" data-action="navigate" data-view="home" aria-label="Go to Home">${logo}</button><strong>JOBTRACKER</strong><div class="header-actions"><button type="button" class="header-profile" data-action="account-menu" aria-label="Account menu" aria-haspopup="dialog"><span aria-hidden="true">${e(initials(state.context.profile?.display_name) || '?')}</span></button></div></header><div class="company-strip"><label class="sr-only" for="company-select">Company</label><select id="company-select">${memberships.map(m=>`<option value="${e(m.company_id)}" ${m.company_id===company().id?'selected':''}>${e(m.company.name)}</option>`).join('')}</select>${iconButton('logout','logout','Sign out')}</div><div class="page-content">${errorBox}<div id="workspace-content" class="view-${state.view}">${content}</div></div></section></div>`;
     if (state.view === 'customers') disposeCustomers = mountCustomers(root.querySelector('.customer-settings'), repository, company().id, {contacts: isServiceReport()});
@@ -291,14 +297,13 @@ async function loadOverview() {
         })
     ]);
 }
-// The trend looks back from the end of the reporting period, so it can reach past it.
+// The trend looks back from today.
 async function loadTrend() {
     const body = root.querySelector('#trend-body');
     if (!body) return;
     const mode = state.trendMode || 'daily', generation = state.generation, request = state.trendRequest = (state.trendRequest || 0) + 1;
     const stale = () => generation !== state.generation || request !== state.trendRequest;
-    const range = state.reportRange || monthRange(), today = localDate();
-    const buckets = trendBuckets(mode, range.to < today ? range.to : today);
+    const buckets = trendBuckets(mode, localDate());
     root.querySelector('#trend-span').textContent = `${TREND_MODES[mode][0]} \u00b7 ${TREND_MODES[mode][1].toLowerCase()}`;
     body.innerHTML = '<p class="revenue-empty" role="status">Loading trend...</p>';
     // One request reads at most 31 days, so neighbouring bars are grouped up to that.
@@ -332,12 +337,12 @@ function trendMenu() {
 }
 async function loadReport() {
     state.controller?.abort(); state.controller = new AbortController();
-    const generation = ++state.generation, range = state.reportRange || monthRange();
+    const generation = ++state.generation, range = yearRange();
     const target = root.querySelector('#report-result');
     target.innerHTML = '<p class="empty" role="status">Loading revenue...</p>'; showError(root,'');
     try {
         const id = company().id, signal = state.controller.signal;
-        const [rows, unpaid] = await Promise.all(['completed', 'Pending-Payment'].map(status => repository.revenue(id,range.from,range.to,signal,status)));
+        const [rows, unpaid] = await Promise.all(['completed', 'Pending-Payment'].map(status => repository.yearRevenue(id,range.from,range.to,signal,status)));
         if (generation !== state.generation) return;
         target.innerHTML = reportResultHtml(summarizeRevenue(rows),range,summarizeRevenue(unpaid));
         await loadTrend();
@@ -345,13 +350,6 @@ async function loadReport() {
         if (generation !== state.generation) return;
         target.innerHTML = ''; showError(root,error.message);
     }
-}
-function reportRangeDialog() {
-    const generation = state.generation;
-    openDateRange(state.reportRange || monthRange(), range => {
-        if (generation !== state.generation) return;
-        state.reportRange = range; renderWorkspace(); loadReport();
-    });
 }
 
 function editProfile() {
@@ -756,9 +754,6 @@ root.addEventListener('submit', event => {
     if (!form.matches('form[data-form]')) return;
     event.preventDefault();
     const values = Object.fromEntries(new FormData(form));
-    if (form.dataset.form === 'report') {
-        state.reportRange = {from: values.from, to: values.to}; renderWorkspace(); loadReport(); return;
-    }
     if (form.dataset.form === 'search') {
         state.search = values.search.trim(); state.status = state.view === 'orders' ? state.status : ''; state.page = 0; state.cursors = [null];
         renderWorkspace(); loadList(); return;
@@ -867,7 +862,6 @@ root.addEventListener('click', async event => {
             }
             case 'new-order': await startNew('orders'); break;
             case 'add-menu': addMenu(); break;
-            case 'report-range': reportRangeDialog(); break;
             case 'trend-menu': trendMenu(); break;
             case 'edit-profile': editProfile(); break;
             case 'account-menu': accountMenu(); break;

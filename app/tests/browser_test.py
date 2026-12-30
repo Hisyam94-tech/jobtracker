@@ -159,8 +159,14 @@ class MockSupabase:
             assert query['limit'] == '1' and query['select'] == 'id'
             count = 0 if query['company_id'] == 'eq.'+OTHER else 1
             return reply([{'id':record['id']}] if count else [], extra_headers={'Content-Range':f'0-0/{count}'})
-        if query.get('limit') == '501':
+        # The Revenue page reads a year of repairs, one page at a time.
+        if query.get('limit') == '1000' and 'offset' in query:
             assert query['status'] in ('eq.completed', 'eq.Pending-Payment')
+            assert 'date_received.gte.' in query['and'] and 'date_received.lte.' in query['and']
+            if self.scenario == 'report-overflow': return reply([self.order] * 1000)
+            return reply([self.order] if query['company_id']=='eq.'+COMPANY and query['offset']=='0' else [])
+        if query.get('limit') == '501':
+            assert query['status'] == 'eq.completed'
             assert 'date_received.gte.' in query['and'] and 'date_received.lte.' in query['and']
             if self.scenario == 'report-overflow': return reply([self.order] * 501)
             return reply([self.order] if query['company_id']=='eq.'+COMPANY else [])
@@ -366,7 +372,7 @@ def run():
         page,mock=page_for('report-overflow',mobile=True)
         sign_in(page)
         navigate(page,'revenue')
-        expect(page.get_by_role('alert')).to_contain_text('Choose fewer days')
+        expect(page.get_by_role('alert')).to_contain_text('too many to total', timeout=30000)
         assert page.locator('.revenue-summary').count()==0
         assert not page.errors,page.errors
         page.context.close()
