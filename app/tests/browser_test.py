@@ -167,6 +167,10 @@ class MockSupabase:
         if query.get('select') == '*': return reply([record])
         if query.get('select') == 'order_number':
             return reply([{'order_number': self.order['order_number']}] if query['company_id'] == 'eq.' + COMPANY else [])
+        # The parts page also reads the parts in quantity order to find the low ones.
+        if query.get('order') == 'quantity.asc,part_name.asc':
+            assert query['limit'] == '1000'
+            return reply([record] if query['company_id'] == 'eq.'+COMPANY else [])
         assert int(query['limit']) == 51
         assert query['order'] == 'created_at.desc,id.desc'
         if query['company_id'] == 'eq.'+OTHER: return reply([])
@@ -269,9 +273,9 @@ def run():
         assert mock.created[-1]['phone']=='0123456789'
         assert mock.created[-1]['components_changed']==[{'name':'Port repair','cost':49.9}]
         navigate(page,'parts')
-        expect(records_text(page,'PART01')).to_be_visible()
-        page.locator('.compact-part summary').click()
-        page.locator('.compact-part').get_by_role('button',name='Edit part',exact=True).click()
+        expect(page.locator('.part-row')).to_contain_text('PART01')
+        page.locator('.part-row .part-open').click()
+        page.locator('dialog').get_by_role('button',name='Edit part',exact=True).click()
         page.get_by_label('Quantity',exact=True).fill('9')
         page.get_by_role('button',name='Save changes',exact=True).click()
         page.locator('dialog').wait_for(state='detached')

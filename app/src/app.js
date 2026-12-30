@@ -8,11 +8,11 @@ import {RepairImages, mountRepairImages} from './repair-images.js?v=3';
 import {openDateRange} from './date-range.js';
 import {Auth} from './auth.js?v=3';
 import {mountPasskeys, passkeyMessage, passkeyDevice, offerPasskey, markPasskeyOffered} from './passkeys.js?v=2';
-import {Repository} from './data.js?v=9';
+import {Repository} from './data.js?v=10';
 import {avatarUrl, mountPicture, pictureField, removeAvatar} from './avatar.js';
 import {escapeHtml as e, money, icon, iconButton, field, modal, submitForm, showError, statusLabel} from './ui.js';
 import {TEMPLATES, openInvoice} from './invoice.js?v=11';
-import {logo, navigation, homeHtml, listHtml, rowsHtml, reportHtml, summarizeRevenue, reportResultHtml, initials} from './workspace-view.js?v=9';
+import {logo, navigation, homeHtml, listHtml, rowsHtml, reportHtml, summarizeRevenue, reportResultHtml, initials} from './workspace-view.js?v=10';
 
 const root = document.querySelector('#app');
 const state = {context: null, membership: null, view: 'home', rows: [], search: '', status: '', cursors: [null], page: 0, hasNext: false, generation: 0, controller: null};
@@ -419,13 +419,71 @@ async function loadList() {
         if (generation !== state.generation) return;
         state.rows = result.rows;
         state.hasNext = result.hasNext;
+        state.lowOnly = false; state.lowParts = [];
         renderRows();
+        if (state.view === 'parts') loadLowStock(generation);
     } catch (error) {
         if (generation !== state.generation) return;
         target.innerHTML = '<div class="empty">Records could not be loaded. Refresh to try again.</div>';
         showError(root, error.message);
         root.querySelector('[data-action=previous]').disabled = state.page === 0;
     }
+}
+async function loadLowStock(generation) {
+    // The list still works without the warning, so a failure here is ignored.
+    const low = await repository.lowStock(company().id, state.controller.signal).catch(() => []);
+    if (generation !== state.generation || state.view !== 'parts') return;
+    // One object per part, so a stock change shows in the list and the warning alike.
+    state.lowParts = low.map(part => state.rows.find(row => row.id === part.id) || part);
+    renderRows();
+}
+const findPart = id => state.rows.find(row => row.id === id) || state.lowParts.find(row => row.id === id);
+// Shows the new number at once, then saves. Taps made while saving are sent after it.
+async function stepStock(id, step) {
+    const part = findPart(id);
+    if (!part) return;
+    const next = Math.max(0, part.quantity + step);
+    if (next === part.quantity) return;
+    if (!part.saving) part.saved = part.quantity;
+    part.quantity = next;
+    if (next <= part.min_quantity && !state.lowParts.includes(part)) state.lowParts.push(part);
+    const refresh = () => {
+        if (state.view !== 'parts' || !root.querySelector('#record-list') || findPart(id) !== part) return;
+        const focused = document.activeElement?.closest('[data-action=stock]')?.dataset;
+        const button = focused && `[data-action=stock][data-id="${focused.id}"][data-step="${focused.step}"]`;
+        renderRows();
+        if (button) root.querySelector(button)?.focus({preventScroll: true});
+    };
+    refresh();
+    if (part.saving) return;
+    part.saving = true;
+    const companyId = company().id;
+    showError(root, '');
+    try {
+        while (part.saved !== part.quantity) {
+            const sending = part.quantity;
+            const row = await repository.save('parts', companyId, {quantity: sending}, part);
+            part.updated_at = row.updated_at; part.saved = sending;
+        }
+    } catch (error) {
+        part.quantity = part.saved;
+        showError(root, error.message);
+    } finally { part.saving = false; refresh(); }
+}
+function partMenu(recordId) {
+    const part = findPart(recordId);
+    if (!part) return;
+    const choice = (action, name, label) => `<button class="sheet-item${action === 'delete' ? ' sheet-delete' : ''}" type="button" data-choice="${action}" aria-label="${label}"><span class="sheet-icon">${icon(name)}</span><span class="sheet-text"><b>${label}</b></span></button>`;
+    const dialog = modal('Part ' + part.part_number, `<div class="sheet-summary"><div><strong>${e(part.part_name)}</strong><small>${e([part.part_number, part.category, part.location].filter(Boolean).join(' \u00b7 '))}</small></div><div class="sheet-total"><strong>${e(money(part.unit_price))}</strong></div></div><div class="sheet-group">${choice('edit', 'edit', 'Edit part')}</div>${canAdmin() ? `<div class="sheet-group">${choice('delete', 'trash', 'Delete part')}</div>` : ''}`);
+    dialog.classList.add('order-sheet');
+    dialog.addEventListener('click', event => {
+        // A click on the dialog element itself is a tap on the backdrop.
+        if (event.target === dialog) { dialog.close(); return; }
+        const action = event.target.closest('[data-choice]')?.dataset.choice;
+        if (!action) return;
+        dialog.close();
+        openRecord(action, recordId).catch(error => showError(root, error.message));
+    });
 }
 function renderRows() {
     const target = root.querySelector('#record-list');
@@ -510,7 +568,7 @@ function editor(record = null) {
     const item = record || {};
     if (isOrder && record && !Array.isArray(item.components_changed)) throw new Error('This order has invalid component data.');
     const editing = isOrder && Boolean(record);
-    let content = isOrder ? `<div class="form-grid">${field('Order number', 'order_number', item.order_number, {required: true, max: 20})}${field('Customer name', 'customer_name', item.customer_name, {required: true, max: 100})}<div class="field wide new-customer" data-new-customer hidden><button class="secondary" type="button" data-action="add-new-customer"></button></div>${field('Device', 'device', item.device, {required: true, max: 100})}<div class="status-field"><span>Status</span>${statusPicker(item.status || 'in-progress')}</div>${field('Date received', 'date_received', item.date_received || localDate(), {type: 'date', required: true})}${field('Date completed', 'end_date', item.end_date, {type: 'date'})}<input type="hidden" name="phone" value="${e(item.phone)}"><input type="hidden" name="email" value="${e(item.email)}"><input type="hidden" name="customer_id" value="${e(item.customer_id)}"><input type="hidden" name="customer_address" value="${e(item.customer_address)}"><label class="field wide"><span>Issue description</span><textarea name="issue" required rows="3">${e(item.issue)}</textarea></label>${isServiceReport() ? serviceFields(item.service || {}) : ''}</div><section class="repair-images" data-repair-images></section>${chargesBlock(item)}` : `<div class="form-grid">${field('Part number', 'part_number', item.part_number, {required: true, max: 50})}${field('Part name', 'part_name', item.part_name, {required: true, max: 100})}${field('Quantity', 'quantity', item.quantity ?? 0, {type: 'number', required: true, min: 0, max: 2147483647, step: '1'})}${field('Unit price (RM)', 'unit_price', item.unit_price ?? 0, {type: 'number', required: true, min: 0, max: 99999999.99, step: '0.01'})}${field('Minimum quantity', 'min_quantity', item.min_quantity ?? 5, {type: 'number', required: true, min: 0, max: 2147483647, step: '1'})}${field('Category', 'category', item.category ?? 'Other', {required: true, max: 50})}${field('Supplier (optional)', 'supplier', item.supplier, {max: 100})}${field('Location (optional)', 'location', item.location, {max: 50})}<label class="field wide"><span>Description</span><textarea name="description" rows="3">${e(item.description)}</textarea></label></div>`;
+    let content = isOrder ? `<div class="form-grid">${field('Order number', 'order_number', item.order_number, {required: true, max: 20})}${field('Customer name', 'customer_name', item.customer_name, {required: true, max: 100})}<div class="field wide new-customer" data-new-customer hidden><button class="secondary" type="button" data-action="add-new-customer"></button></div>${field('Device', 'device', item.device, {required: true, max: 100})}<div class="status-field"><span>Status</span>${statusPicker(item.status || 'in-progress')}</div>${field('Date received', 'date_received', item.date_received || localDate(), {type: 'date', required: true})}${field('Date completed', 'end_date', item.end_date, {type: 'date'})}<input type="hidden" name="phone" value="${e(item.phone)}"><input type="hidden" name="email" value="${e(item.email)}"><input type="hidden" name="customer_id" value="${e(item.customer_id)}"><input type="hidden" name="customer_address" value="${e(item.customer_address)}"><label class="field wide"><span>Issue description</span><textarea name="issue" required rows="3">${e(item.issue)}</textarea></label>${isServiceReport() ? serviceFields(item.service || {}) : ''}</div><section class="repair-images" data-repair-images></section>${chargesBlock(item)}` : `<div class="form-grid">${field('Part number', 'part_number', item.part_number, {required: true, max: 50})}${field('Part name', 'part_name', item.part_name, {required: true, max: 100})}${field('Quantity', 'quantity', item.quantity ?? 0, {type: 'number', required: true, min: 0, max: 2147483647, step: '1'})}${field('Unit price (RM)', 'unit_price', item.unit_price ?? 0, {type: 'number', required: true, min: 0, max: 99999999.99, step: '0.01'})}${field('Minimum quantity', 'min_quantity', item.min_quantity ?? 5, {type: 'number', required: true, min: 0, max: 2147483647, step: '1'})}${field('Category', 'category', item.category ?? 'Other', {required: true, max: 50})}${field('Supplier (optional)', 'supplier', item.supplier, {max: 100})}${field('Store location (optional)', 'location', item.location, {max: 50})}<label class="field wide"><span>Description</span><textarea name="description" rows="3">${e(item.description)}</textarea></label></div>`;
     if (editing) content = editOrderContent(item);
     const dialog = modal(editing ? 'Edit order' : `${record ? 'Edit' : 'New'} ${isOrder ? 'repair order' : 'spare part'}`, `<form>${errorBox}<fieldset>${content}<div class="dialog-footer${editing ? ' sheet-footer' : ''}"><button class="secondary" type="button" data-action="cancel">Cancel</button><button class="primary" type="submit">${record ? 'Save changes' : isOrder ? 'Create order' : 'Add part'}</button></div></fieldset></form>`);
     if (editing) asSheet(dialog, record, 'edit-sheet');
@@ -780,6 +838,9 @@ root.addEventListener('click', async event => {
                 button.disabled = true;
                 await openRecord(action, button.dataset.id); break;
             case 'row-menu': orderMenu(button.dataset.id); break;
+            case 'part-menu': partMenu(button.dataset.id); break;
+            case 'stock': stepStock(button.dataset.id, Number(button.dataset.step)); break;
+            case 'low-stock': state.lowOnly = !state.lowOnly; renderRows(); break;
         }
     } catch (error) { showError(root, error.message); }
     finally { if (button.isConnected) button.disabled = false; }
