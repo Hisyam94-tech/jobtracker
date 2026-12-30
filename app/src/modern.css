@@ -239,3 +239,12 @@ dialog,.form-dialog{border-radius:18px}
 .charge-bar small{display:block;font-size:12px;opacity:.85}.charge-bar strong{font-size:24px}
 .charge-bar button{flex:none;min-height:36px;padding:0 14px;border:0;border-radius:99px;background:#ffffff26;color:#fff;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
 .charge-discount{margin-top:10px}.charge-discount[hidden]{display:none}
+
+/* The add menu shares the order sheet, with its title showing. */
+.form-dialog.add-sheet>header{justify-content:space-between;align-items:center;padding:12px 12px 0 20px}
+.add-sheet>header h2{position:static;width:auto;height:auto;overflow:visible;clip:auto;margin:0;font-size:19px}
+.add-sheet .sheet-item{min-height:76px}.add-sheet .sheet-icon{width:48px;height:48px;border-radius:14px}.add-sheet .sheet-text b{font-size:16px}.add-sheet .sheet-text small{font-size:13px}
+@media(max-width:767px){
+.form-dialog.add-sheet>header{display:grid;justify-content:stretch;justify-items:center;padding:0 20px}
+.add-sheet>header .icon-button{order:-1}.add-sheet>header h2{justify-self:start;margin:0 0 6px}
+}

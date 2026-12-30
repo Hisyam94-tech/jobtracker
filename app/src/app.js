@@ -223,8 +223,13 @@ function orderMenu(recordId) {
     });
 }
 function addMenu() {
-    const dialog = modal('Add', `<div class="add-menu"><button class="secondary" type="button" data-add="order">${icon('orders')}New order</button><button class="secondary" type="button" data-add="customer">${icon('user')}Add customer</button></div>`);
+    // The accessible name stays the action alone; the hint underneath describes it.
+    const choice = (value, name, label, hint) => `<button class="sheet-item" type="button" data-add="${value}" aria-label="${label}"><span class="sheet-icon">${icon(name)}</span><span class="sheet-text"><b>${label}</b><small>${hint}</small></span><span class="sheet-chevron" aria-hidden="true">&rsaquo;</span></button>`;
+    const dialog = modal('Add', `<div class="sheet-group">${choice('order', 'orders', 'New order', 'Book in a device for repair')}${choice('customer', 'user', 'Add customer', 'Save their name and contact')}</div>`);
+    dialog.classList.add('order-sheet', 'add-sheet');
     dialog.addEventListener('click', event => {
+        // A click on the dialog element itself is a tap on the backdrop.
+        if (event.target === dialog) { dialog.close(); return; }
         const choice = event.target.closest('[data-add]')?.dataset.add;
         if (!choice) return;
         dialog.close();
