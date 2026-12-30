@@ -113,7 +113,8 @@
 .orbit-track{stroke-opacity:.15}
 .orbit-arc{stroke-linecap:round;stroke-dasharray:100 309;transform-origin:50px 50px;animation:orbit-spin 1.1s linear infinite}
 @keyframes orbit-spin{to{transform:rotate(360deg)}}
-@media (prefers-reduced-motion:reduce){.orbit-arc{animation:none}}
+/* The arc is the only sign of loading, so it keeps turning, more slowly. */
+@media (prefers-reduced-motion:reduce){.orbit-arc{animation:orbit-spin 2s linear infinite!important}}
 /* Repair form: shrinkable grid tracks also contain Safari's native date editor. */
 .repair-dialog .form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 .repair-dialog .form-grid>*{min-width:0;max-width:100%}
