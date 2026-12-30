@@ -277,3 +277,10 @@ dialog,.form-dialog{border-radius:18px}
 }
 /* Phones add parts from the + button, so the page needs no second button. */
 @media(max-width:767px){.view-parts .records-heading .primary{display:none}}
+/* Revenue trend: three dots choose daily, weekly or monthly bars. */
+.revenue-chart-heading{display:flex;align-items:center;gap:8px}
+.revenue-chart-heading>div{flex:1;min-width:0}.revenue-chart-heading h2{margin:0}
+.revenue-chart-heading small{display:block;font-size:11px;color:#667085}
+.revenue-chart-heading .trend-menu{display:flex;align-items:center;justify-content:center;width:40px;height:40px;min-height:40px;padding:0;margin-right:-8px;border:0;background:none;color:#475467;cursor:pointer}
+.trend-menu svg{width:20px;height:20px;fill:currentColor;stroke:none}
+.revenue-page .revenue-summary small{display:block;margin-top:2px;font-size:11px;color:#667085}

@@ -8,11 +8,11 @@ import {RepairImages, mountRepairImages} from './repair-images.js?v=3';
 import {openDateRange} from './date-range.js';
 import {Auth} from './auth.js?v=3';
 import {mountPasskeys, passkeyMessage, passkeyDevice, offerPasskey, markPasskeyOffered} from './passkeys.js?v=2';
-import {Repository} from './data.js?v=10';
+import {Repository} from './data.js?v=11';
 import {avatarUrl, mountPicture, pictureField, removeAvatar} from './avatar.js';
 import {escapeHtml as e, money, icon, iconButton, field, modal, submitForm, showError, statusLabel} from './ui.js';
 import {TEMPLATES, openInvoice} from './invoice.js?v=11';
-import {logo, navigation, homeHtml, listHtml, rowsHtml, reportHtml, summarizeRevenue, reportResultHtml, initials} from './workspace-view.js?v=10';
+import {logo, navigation, homeHtml, listHtml, rowsHtml, reportHtml, summarizeRevenue, reportResultHtml, initials, TREND_MODES, trendBuckets, trendPoints, trendHtml} from './workspace-view.js?v=11';
 
 const root = document.querySelector('#app');
 const state = {context: null, membership: null, view: 'home', rows: [], search: '', status: '', cursors: [null], page: 0, hasNext: false, generation: 0, controller: null};
@@ -291,14 +291,56 @@ async function loadOverview() {
         })
     ]);
 }
+// The trend looks back from the end of the reporting period, so it can reach past it.
+async function loadTrend() {
+    const body = root.querySelector('#trend-body');
+    if (!body) return;
+    const mode = state.trendMode || 'daily', generation = state.generation, request = state.trendRequest = (state.trendRequest || 0) + 1;
+    const stale = () => generation !== state.generation || request !== state.trendRequest;
+    const range = state.reportRange || monthRange(), today = localDate();
+    const buckets = trendBuckets(mode, range.to < today ? range.to : today);
+    root.querySelector('#trend-span').textContent = `${TREND_MODES[mode][0]} \u00b7 ${TREND_MODES[mode][1].toLowerCase()}`;
+    body.innerHTML = '<p class="revenue-empty" role="status">Loading trend...</p>';
+    // One request reads at most 31 days, so neighbouring bars are grouped up to that.
+    const chunks = [];
+    for (const bucket of buckets) {
+        const chunk = chunks.at(-1);
+        if (chunk && Date.parse(bucket.to) - Date.parse(chunk.from) <= 30 * 86400000) chunk.to = bucket.to;
+        else chunks.push({from: bucket.from, to: bucket.to});
+    }
+    try {
+        const signal = state.controller.signal, id = company().id;
+        const rows = (await Promise.all(chunks.map(chunk => repository.revenue(id, chunk.from, chunk.to, signal)))).flat();
+        if (!stale()) body.innerHTML = trendHtml(trendPoints(buckets, summarizeRevenue(rows).days), mode);
+    } catch (error) {
+        if (!stale()) body.innerHTML = `<p class="revenue-empty">${e(error.message)}</p>`;
+    }
+}
+function trendMenu() {
+    const current = state.trendMode || 'daily';
+    const choice = ([value, [name, span]]) => `<button class="sheet-item" type="button" data-trend="${value}" aria-label="${name}" aria-pressed="${value === current}"><span class="sheet-text"><b>${name}</b><small>${span}</small></span><span class="sheet-chevron" aria-hidden="true">${value === current ? '&#10003;' : ''}</span></button>`;
+    const dialog = modal('Revenue trend', `<div class="sheet-group">${Object.entries(TREND_MODES).map(choice).join('')}</div>`);
+    dialog.classList.add('order-sheet', 'add-sheet');
+    dialog.addEventListener('click', event => {
+        if (event.target === dialog) { dialog.close(); return; }
+        const mode = event.target.closest('[data-trend]')?.dataset.trend;
+        if (!mode) return;
+        dialog.close();
+        state.trendMode = mode;
+        loadTrend();
+    });
+}
 async function loadReport() {
     state.controller?.abort(); state.controller = new AbortController();
     const generation = ++state.generation, range = state.reportRange || monthRange();
     const target = root.querySelector('#report-result');
     target.innerHTML = '<p class="empty" role="status">Loading revenue...</p>'; showError(root,'');
     try {
-        const rows = await repository.revenue(company().id,range.from,range.to,state.controller.signal);
-        if (generation === state.generation) target.innerHTML = reportResultHtml(summarizeRevenue(rows),range);
+        const id = company().id, signal = state.controller.signal;
+        const [rows, unpaid] = await Promise.all(['completed', 'Pending-Payment'].map(status => repository.revenue(id,range.from,range.to,signal,status)));
+        if (generation !== state.generation) return;
+        target.innerHTML = reportResultHtml(summarizeRevenue(rows),range,summarizeRevenue(unpaid));
+        await loadTrend();
     } catch (error) {
         if (generation !== state.generation) return;
         target.innerHTML = ''; showError(root,error.message);
@@ -826,6 +868,7 @@ root.addEventListener('click', async event => {
             case 'new-order': await startNew('orders'); break;
             case 'add-menu': addMenu(); break;
             case 'report-range': reportRangeDialog(); break;
+            case 'trend-menu': trendMenu(); break;
             case 'edit-profile': editProfile(); break;
             case 'account-menu': accountMenu(); break;
             case 'refresh': await loadList(); break;

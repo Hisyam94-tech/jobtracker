@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {Auth, ApiError} from '../src/auth.js';
 import {Repository, nextOrderNumber} from '../src/data.js';
 import {invoiceHtml} from '../src/invoice.js';
-import {summarizeRevenue, reportResultHtml} from '../src/workspace-view.js';
+import {summarizeRevenue, reportResultHtml, workWeek, trendBuckets, trendPoints} from '../src/workspace-view.js';
 
 // No real network or database access is permitted in these tests.
 globalThis.fetch = () => { throw new Error('Unexpected network call in unit test'); };
@@ -182,4 +182,16 @@ test('next order number continues the newest prefix and keeps its width', () => 
     assert.equal(nextOrderNumber(['JT0002', 'JT0009', 'OLD500']), 'JT0010');
     assert.equal(nextOrderNumber(['walk-in', 'R-99']), 'R-100');
     assert.equal(nextOrderNumber(['9'.repeat(20)]), '');
+});
+
+test('trend buckets cover 7 days, 8 work weeks or 6 months up to the end date', () => {
+    assert.equal(workWeek('2026-12-30'), 53);
+    assert.equal(workWeek('2027-01-04'), 1);
+    const daily = trendBuckets('daily', '2027-01-02');
+    assert.deepEqual([daily.length, daily[0].from, daily.at(-1).to], [7, '2026-12-27', '2027-01-02']);
+    const weekly = trendBuckets('weekly', '2026-12-30');
+    assert.deepEqual([weekly.length, weekly[0].from, weekly.at(-1).from, weekly.at(-1).to], [8, '2026-11-09', '2026-12-28', '2026-12-30']);
+    const monthly = trendBuckets('monthly', '2027-02-15');
+    assert.deepEqual([monthly.length, monthly[0].from, monthly.at(-2).to, monthly.at(-1).to], [6, '2026-09-01', '2027-01-31', '2027-02-15']);
+    assert.deepEqual(trendPoints(weekly, [['2026-12-28', 100], ['2026-12-30', 50], ['2026-12-27', 7]]).slice(-2).map(point => point.cents), [7, 150]);
 });

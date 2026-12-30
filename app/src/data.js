@@ -143,16 +143,16 @@ export class Repository {
         ]);
         return {total, inProgress, completed, unpaid};
     }
-    async revenue(company, from, to, signal) {
+    async revenue(company, from, to, signal, status = 'completed') {
         const datePattern = /^\d{4}-\d{2}-\d{2}$/;
         const start = Date.parse(from), end = Date.parse(to);
         if (!datePattern.test(from) || !datePattern.test(to) || !Number.isFinite(start) || !Number.isFinite(end) || end < start || end - start > 30 * 86400000) {
             throw new Error('Choose a report range of up to 31 days.');
         }
         const rows = await this.request(TABLES.orders, {select: 'id,order_number,customer_name,date_received,components_changed,service',
-            company_id: 'eq.' + company, status: 'eq.completed',
+            company_id: 'eq.' + company, status: 'eq.' + status,
             and: `(date_received.gte.${from},date_received.lte.${to})`, order: 'date_received.asc,id.asc', limit: 501}, {signal});
-        if (rows.length > 500) throw new Error('More than 500 completed repairs in this range. Choose fewer days to see an accurate total.');
+        if (rows.length > 500) throw new Error('More than 500 repairs in this range. Choose fewer days to see an accurate total.');
         return rows;
     }
     async updateProfile(user, displayName, expectedUpdatedAt, phone) {
