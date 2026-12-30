@@ -285,3 +285,4 @@ dialog,.form-dialog{border-radius:18px}
 .trend-menu svg{width:20px;height:20px;fill:currentColor;stroke:none}
 .revenue-page .revenue-summary small{display:block;margin-top:2px;font-size:11px;color:#667085}
 .revenue-page .period-fixed{cursor:default}
+.revenue-chart-svg text.bar-value{fill:#1e293b;font-weight:600}

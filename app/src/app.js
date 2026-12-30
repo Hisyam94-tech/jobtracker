@@ -11,7 +11,7 @@ import {Repository} from './data.js?v=12';
 import {avatarUrl, mountPicture, pictureField, removeAvatar} from './avatar.js';
 import {escapeHtml as e, money, icon, iconButton, field, modal, submitForm, showError, statusLabel} from './ui.js';
 import {TEMPLATES, openInvoice} from './invoice.js?v=11';
-import {logo, navigation, homeHtml, listHtml, rowsHtml, reportHtml, summarizeRevenue, reportResultHtml, initials, TREND_MODES, trendBuckets, trendPoints, trendHtml} from './workspace-view.js?v=12';
+import {logo, navigation, homeHtml, listHtml, rowsHtml, reportHtml, summarizeRevenue, reportResultHtml, initials, TREND_MODES, trendBuckets, trendPoints, trendHtml} from './workspace-view.js?v=13';
 
 const root = document.querySelector('#app');
 const state = {context: null, membership: null, view: 'home', rows: [], search: '', status: '', cursors: [null], page: 0, hasNext: false, generation: 0, controller: null};
@@ -128,12 +128,10 @@ function monthRange() {
     const today = localDate();
     return {from: today.slice(0, 8) + '01', to: today};
 }
-// The Revenue page always totals the last 12 months, ending today.
+// The Revenue page always totals this calendar year, 1 January to 31 December.
 function yearRange() {
-    const to = localDate(), start = new Date(to + 'T00:00:00Z');
-    start.setUTCFullYear(start.getUTCFullYear() - 1);
-    start.setUTCDate(start.getUTCDate() + 1);
-    return {from: start.toISOString().slice(0, 10), to};
+    const year = localDate().slice(0, 4);
+    return {from: year + '-01-01', to: year + '-12-31'};
 }
 function renderWorkspace() {
     disposeCustomers?.(); disposeCustomers = null;

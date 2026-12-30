@@ -50,7 +50,7 @@ export function rowsHtml(state, admin) {
 }
 export function reportHtml(from, to) {
     const formatDate = value => new Date(value + 'T12:00:00').toLocaleDateString('en-MY',{day:'numeric',month:'short',year:'numeric'});
-    return `<section class="revenue-page"><header class="revenue-heading"><div><h1 class="revenue-page-title">Revenue</h1></div><button class="revenue-orders" data-action="navigate" data-view="orders" data-status="completed" aria-label="View completed orders" title="View completed orders">${icon('orders')}</button></header><div class="period-selector period-fixed"><span class="period-icon">${icon('calendar')}</span><span class="period-copy"><small>Last 12 months</small><strong>${e(formatDate(from))} <span aria-hidden="true">&ndash;</span> ${e(formatDate(to))}</strong></span></div><div id="report-result" aria-live="polite"></div><p class="muted report-caption">Invoice charges for completed repairs, grouped by received date.</p></section>`;
+    return `<section class="revenue-page"><header class="revenue-heading"><div><h1 class="revenue-page-title">Revenue</h1></div><button class="revenue-orders" data-action="navigate" data-view="orders" data-status="completed" aria-label="View completed orders" title="View completed orders">${icon('orders')}</button></header><div class="period-selector period-fixed"><span class="period-icon">${icon('calendar')}</span><span class="period-copy"><small>Year ${e(from.slice(0,4))}</small><strong>${e(formatDate(from))} <span aria-hidden="true">&ndash;</span> ${e(formatDate(to))}</strong></span></div><div id="report-result" aria-live="polite"></div><p class="muted report-caption">Invoice charges for completed repairs, grouped by received date.</p></section>`;
 }
 export function summarizeRevenue(rows) {
     const days = new Map();
@@ -111,9 +111,11 @@ export function trendHtml(points, mode) {
         const y=top+height-i*height/4;
         return `<line x1="${left}" y1="${y}" x2="${left+width}" y2="${y}" class="chart-grid"/><text x="${left-7}" y="${y+3}" text-anchor="end">${e(axis(step*i))}</text>`;
     }).join('');
+    // Short enough to sit above a narrow bar: cents only under 1,000, thousands shortened from 10,000.
+    const amount = value => new Intl.NumberFormat('en-MY', value >= 10000 ? {notation: 'compact', maximumFractionDigits: 1} : {maximumFractionDigits: value >= 1000 ? 0 : 2}).format(value);
     const bars = points.map((point, i) => {
         const barHeight=(point.cents/100)/ceiling*height, barWidth=Math.min(30,stride*.62), x=left+i*stride+(stride-barWidth)/2;
-        return `${point.cents>0?`<rect x="${x}" y="${top+height-barHeight}" width="${barWidth}" height="${barHeight}" rx="3" class="chart-bar"><title>${e(point.title)}: ${e(money(point.cents/100))}</title></rect>`:''}<text x="${left+(i+.5)*stride}" y="${top+height+20}" text-anchor="middle">${e(point.label)}</text>`;
+        return `${point.cents>0?`<rect x="${x}" y="${top+height-barHeight}" width="${barWidth}" height="${barHeight}" rx="3" class="chart-bar"><title>${e(point.title)}: ${e(money(point.cents/100))}</title></rect><text class="bar-value" x="${left+(i+.5)*stride}" y="${top+height-barHeight-5}" text-anchor="middle">${e(amount(point.cents/100))}</text>`:''}<text x="${left+(i+.5)*stride}" y="${top+height+20}" text-anchor="middle">${e(point.label)}</text>`;
     }).join('');
     const [name, span] = TREND_MODES[mode];
     const empty = points.every(point => !point.cents) ? '<p class="revenue-empty">No completed repairs in this time.</p>' : '';
