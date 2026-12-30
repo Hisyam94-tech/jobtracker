@@ -186,15 +186,16 @@ function openView(view, status = '') {
     cancelWork(); state.view = view; state.search = ''; state.status = status; state.page = 0; state.cursors = [null]; state.rows = [];
     renderWorkspace(); loadView();
 }
-async function startNewOrder() {
-    if (state.view !== 'orders') {
-        cancelWork(); state.view = 'orders'; state.search = ''; state.status = ''; state.page = 0; state.cursors = [null];
+// Opens the new record form from anywhere, on top of its own list.
+async function startNew(view) {
+    if (state.view !== view) {
+        cancelWork(); state.view = view; state.search = ''; state.status = ''; state.page = 0; state.cursors = [null];
         renderWorkspace();
         const loading = loadList(), generation = state.generation;
         await loading;
         if (generation !== state.generation) return;
     }
-    if (state.membership && state.view === 'orders') editor();
+    if (state.membership && state.view === view) editor();
 }
 function newCustomer() {
     cancelWork(); state.view = 'customers'; state.rows = [];
@@ -253,7 +254,7 @@ function orderMenu(recordId) {
 function addMenu() {
     // The accessible name stays the action alone; the hint underneath describes it.
     const choice = (value, name, label, hint) => `<button class="sheet-item" type="button" data-add="${value}" aria-label="${label}"><span class="sheet-icon">${icon(name)}</span><span class="sheet-text"><b>${label}</b><small>${hint}</small></span><span class="sheet-chevron" aria-hidden="true">&rsaquo;</span></button>`;
-    const dialog = modal('Add', `<div class="sheet-group">${choice('order', 'orders', 'New order', 'Book in a device for repair')}${choice('customer', 'user', 'Add customer', 'Save their name and contact')}</div>`);
+    const dialog = modal('Add', `<div class="sheet-group">${choice('order', 'orders', 'New order', 'Book in a device for repair')}${choice('part', 'parts', 'Add part', 'Put a spare part into stock')}${choice('customer', 'user', 'Add customer', 'Save their name and contact')}</div>`);
     dialog.classList.add('order-sheet', 'add-sheet');
     dialog.addEventListener('click', event => {
         // A click on the dialog element itself is a tap on the backdrop.
@@ -262,7 +263,7 @@ function addMenu() {
         if (!choice) return;
         dialog.close();
         if (choice === 'customer') newCustomer();
-        else startNewOrder().catch(error => showError(root, error.message));
+        else startNew(choice === 'part' ? 'parts' : 'orders').catch(error => showError(root, error.message));
     });
 }
 function loadView() {
@@ -822,7 +823,7 @@ root.addEventListener('click', async event => {
                 cancelWork(); state.status = button.dataset.status; state.page = 0; state.cursors = [null];
                 renderWorkspace(); loadList(); break;
             }
-            case 'new-order': await startNewOrder(); break;
+            case 'new-order': await startNew('orders'); break;
             case 'add-menu': addMenu(); break;
             case 'report-range': reportRangeDialog(); break;
             case 'edit-profile': editProfile(); break;
