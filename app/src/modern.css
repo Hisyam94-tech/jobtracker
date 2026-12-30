@@ -307,3 +307,9 @@ dialog,.form-dialog{border-radius:18px}
 .customer-actions svg{width:18px;height:18px}
 @media(max-width:767px){.workspace .customers-panel{padding:0;border:0;background:none;box-shadow:none}.customer-heading{flex-direction:row;align-items:center;margin-bottom:12px}}
 .revenue-chart-svg .chart-bar.other{fill:#98a2b3}
+/* Plain form pop-ups: the title and the buttons stay put; only the fields between them scroll. */
+.form-dialog:not(.action-sheet):not(.repair-dialog):has(.dialog-footer)[open]{display:flex;flex-direction:column;overflow:hidden}
+.form-dialog:not(.action-sheet):not(.repair-dialog):has(.dialog-footer)>header{flex:none}
+.form-dialog:not(.action-sheet):not(.repair-dialog):has(.dialog-footer)>.dialog-body{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding-bottom:0}
+.form-dialog:not(.action-sheet):not(.repair-dialog):has(.dialog-footer) .dialog-footer{position:sticky;bottom:0;z-index:2;background:#fff;margin:20px -24px 0;padding:14px 24px}
+@media(max-width:767px){.form-dialog:not(.action-sheet):not(.repair-dialog):has(.dialog-footer) .dialog-footer{margin:20px -18px 0;padding:14px 18px}}
