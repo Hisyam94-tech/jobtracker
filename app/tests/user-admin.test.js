@@ -21,9 +21,9 @@ function fixture(overrides={}) {
         assert.equal(options.headers.Authorization,'Bearer '+config.serviceKey);
         if (path.endsWith('/jobtracker_prepare_user_invite')) return json({request_id:REQUEST,lease_token:LEASE,user_id:null,confirmed:false,completed:false});
         if (path==='/auth/v1/admin/users') return json({id:USER});
-        if (path.endsWith('/jobtracker_finish_user_invite')) return json(null);
+        if (path.endsWith('/jobtracker_finish_user_invite')) return new Response(null,{status:204});
         if (path==='/auth/v1/invite') return json({id:USER});
-        if (path.endsWith('/jobtracker_release_user_invite')) return json(null);
+        if (path.endsWith('/jobtracker_release_user_invite')) return new Response(null,{status:204});
         throw new Error('Unexpected route '+path);
     };
     return {calls,handler:createAddUserHandler(config,fetcher)};
