@@ -47,7 +47,9 @@ export function createAddUserHandler({url,publicKey,serviceKey,allowedOrigins=[]
         const serviceHeaders = {apikey:serviceKey,Authorization:'Bearer '+serviceKey,'Content-Type':'application/json'};
         const rpc = async (name,values,signal=controller.signal) => {
             const response = await fetcher(url+'/rest/v1/rpc/'+name,{method:'POST',headers:serviceHeaders,body:JSON.stringify(values),signal});
-            const value = await response.json();
+            // Functions that return nothing answer 204 with an empty body, which is not JSON.
+            const text = await response.text();
+            const value = text ? JSON.parse(text) : null;
             if (!response.ok) { const error = new Error('Request failed'); error.code=value?.code; throw error; }
             return value;
         };
