@@ -1,5 +1,5 @@
 // Supabase Auth HTTP API. Credentials never enter application tables.
-import {createCredential, getCredential} from './passkeys.js?v=2';
+import {createCredential, getCredential} from './passkeys.js?v=3';
 
 export class ApiError extends Error {
     constructor(message, status, code) { super(message); this.status = status; this.code = code; }

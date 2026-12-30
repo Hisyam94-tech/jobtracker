@@ -24,7 +24,7 @@ export const customersHtml = () => `<section class="customer-settings" aria-labe
 export function customerDialog(repository, company, {record = null, name = '', contacts = false, onSaved}) {
     const row = record || {customer_name: name};
     const dialog = modal(record ? 'Edit customer' : 'Add customer', `<form><p class="error" data-error role="alert" hidden></p><fieldset><div class="form-grid">${field('Customer name', 'customer_name', row.customer_name, {required:true,max:100,autocomplete:'name'})}${field('Phone number', 'phone', row.phone, {required:true,max:40,type:'tel',autocomplete:'tel'})}${field('Email (optional)', 'email', row.email, {max:254,type:'email',autocomplete:'email',wide:true})}<label class="field wide"><span>Address (optional)</span><textarea aria-label="Address (optional)" name="address" rows="3" maxlength="1000" autocomplete="street-address">${e(row.address)}</textarea></label>${contacts ? field('Contact person (optional)', 'contact_person', row.contact_person, {max:100}) + field('Contact phone (optional)', 'contact_phone', row.contact_phone, {max:40,type:'tel'}) : ''}</div><div class="dialog-footer"><button class="secondary" type="button" data-customer-cancel>Cancel</button><button class="primary" type="submit">${record ? 'Save customer' : 'Add customer'}</button></div></fieldset></form>`);
-    dialog.classList.add('customer-dialog');
+    dialog.classList.add('customer-dialog', 'repair-dialog');
     const saving = new AbortController();
     dialog.addEventListener('close', () => { saving.abort(); }, {once:true});
     dialog.querySelector('[data-customer-cancel]').onclick = () => dialog.close();

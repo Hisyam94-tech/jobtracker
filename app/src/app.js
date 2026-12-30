@@ -2,12 +2,12 @@ import {signaturePad} from './signatures.js?v=4';
 import {orderTotal, discountOf} from './charges.js';
 import {readLogo, readStamp, reportPhoto} from './report-images.js?v=2';
 import {mountUserAdmin} from './user-admin.js?v=5';
-import {customersHtml, mountCustomers, customerDialog} from './customers.js?v=4';
+import {customersHtml, mountCustomers, customerDialog} from './customers.js?v=5';
 import {attachRepairSuggestions, fillCustomer, showNewCustomer} from './repair-controls.js?v=2';
 import {RepairImages, mountRepairImages} from './repair-images.js?v=3';
-import {Auth} from './auth.js?v=3';
-import {mountPasskeys, passkeyMessage, passkeyDevice, offerPasskey, markPasskeyOffered} from './passkeys.js?v=2';
-import {Repository} from './data.js?v=12';
+import {Auth} from './auth.js?v=4';
+import {mountPasskeys, passkeyMessage, passkeyDevice, offerPasskey, markPasskeyOffered} from './passkeys.js?v=3';
+import {Repository} from './data.js?v=13';
 import {avatarUrl, mountPicture, pictureField, removeAvatar} from './avatar.js';
 import {escapeHtml as e, money, icon, iconButton, field, modal, submitForm, showError, statusLabel} from './ui.js';
 import {TEMPLATES, openInvoice} from './invoice.js?v=11';
@@ -635,8 +635,9 @@ function editor(record = null) {
         if (next && dialog.open && (!input.value || input.value === suggested)) input.value = suggested = next;
     };
     if (isOrder && !record) suggestNumber().catch(() => {});
+    // Every form keeps its title and buttons in place, the same way.
+    dialog.classList.add('repair-dialog');
     if (isOrder) {
-        dialog.classList.add('repair-dialog');
         attachRepairSuggestions(dialog, repository, companyId);
         images = mountRepairImages(dialog.querySelector('[data-repair-images]'), dialog, new RepairImages(auth, companyId), item.images || [], true);
         const received = form.elements.date_received, completed = form.elements.end_date;
@@ -750,6 +751,7 @@ function deleteDialog(record) {
         : `<p>Delete <strong>${e(record.part_number)}</strong>? This permanently removes the record.</p><form>${errorBox}<fieldset><div class="dialog-footer"><button class="secondary" type="button" data-cancel>Cancel</button><button class="danger" type="submit">Delete record</button></div></fieldset></form>`;
     const dialog = modal(isOrder ? 'Delete order' : 'Delete part', body);
     if (isOrder) dialog.classList.add('action-sheet', 'delete-sheet');
+    else dialog.classList.add('repair-dialog');
     dialog.querySelector('[data-cancel]').onclick = () => dialog.close();
     const form = dialog.querySelector('form');
     form.onsubmit = event => {
