@@ -91,6 +91,16 @@ function blocked() {
 function chooseCompany(memberships) {
     authLayout(`<h1>Choose a company</h1>${errorBox}<div class="company-choices">${memberships.map(membership => `<button class="company-choice" data-action="select-company" data-company="${e(membership.company_id)}"><span><strong>${e(membership.company.name)}</strong><small>${e(membership.role)}</small></span>${icon('arrow')}</button>`).join('')}</div><button class="text-button back-link" data-action="logout">Sign out</button>`);
 }
+// Redrawing a loader that is already up would send its ring back to the start.
+function showLoader() {
+    if (!root.querySelector(':scope > .workspace-loader')) root.innerHTML = workspaceLoader;
+}
+// Lets the ring finish its first turn before the next screen replaces it.
+async function finishTurn() {
+    const spin = root.querySelector('.orbit-arc')?.getAnimations()[0];
+    const left = spin ? spin.effect.getTiming().duration - spin.currentTime : 0;
+    if (left > 0) await new Promise(resolve => setTimeout(resolve, left));
+}
 async function loadContext(desiredCompany) {
     cancelWork();
     state.rows = [];
@@ -98,9 +108,10 @@ async function loadContext(desiredCompany) {
     state.membership = null;
     const generation = state.generation;
     state.controller = new AbortController();
-    root.innerHTML = workspaceLoader;
+    showLoader();
     try {
         const context = await repository.context(state.controller.signal);
+        await finishTurn();
         if (generation !== state.generation) return;
         state.context = context;
         if (!context.memberships.length) return setup();
@@ -884,9 +895,11 @@ root.addEventListener('click', async event => {
 async function resumeSession() {
     resetData();
     const generation = state.generation;
-    root.innerHTML = workspaceLoader;
+    showLoader();
     try {
         const session = await auth.restore();
+        if (generation !== state.generation) return;
+        if (!session || session.passwordSetup) await finishTurn();
         if (generation !== state.generation) return;
         if (!session) login();
         else if (session.passwordSetup) passwordSetup();
